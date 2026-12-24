@@ -74,7 +74,7 @@ export function ContactoSection() {
   return (
     <section className="section section-alt" id="contacto" aria-labelledby="contacto-title">
       <div className="container">
-        <div className="section-head">
+        <div className="section-head" data-reveal>
           <div>
             <h2 id="contacto-title">Contacto</h2>
             <p className="section-desc">
@@ -84,13 +84,14 @@ export function ContactoSection() {
           </div>
         </div>
 
-        <div className="contact-split">
+        <div className="contact-split" data-reveal>
           <div className="branch-list" role="group" aria-label="Rama de interés">
-            {CONTACT_BRANCHES.map((opt) => (
+            {CONTACT_BRANCHES.map((opt, i) => (
               <button
                 key={opt.id}
                 type="button"
                 className={`branch-btn${branchId === opt.id ? ' is-active' : ''}`}
+                style={{ '--i': i }}
                 aria-pressed={branchId === opt.id}
                 onClick={() => setBranchId(opt.id)}
               >

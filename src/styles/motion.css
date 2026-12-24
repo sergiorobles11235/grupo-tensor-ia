@@ -1,0 +1,719 @@
+/* ==========================================================================
+   Sistema de movimiento e instrumentos — Grupo Tensor IA
+   Adaptado al lenguaje técnico oscuro/claro sin pinturas clásicas.
+   Todo el contenido es visible sin JS o con movimiento reducido.
+   ========================================================================== */
+
+:root {
+  --ease-llegada: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-cortina: cubic-bezier(0.65, 0, 0.15, 1);
+}
+
+/* ---------------- Cortina circular de cambio de tema (View Transitions API) ---------------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 999;
+}
+
+@keyframes gt-cortina-tema {
+  from {
+    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 32px));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 140vmax) at var(--vt-x, 50%) var(--vt-y, 32px));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.en-transicion-tema *,
+  html.en-transicion-tema *::before,
+  html.en-transicion-tema *::after {
+    transition: none !important;
+  }
+
+  html.en-transicion-tema:not(.sin-movimiento)::view-transition-new(root) {
+    animation: gt-cortina-tema 460ms var(--ease-salida) both;
+  }
+}
+
+/* ---------------- Micro-interacciones de cabecera ---------------- */
+.brand-mark .brand-dot {
+  transform-origin: 46px 42px;
+  transition: transform 240ms var(--ease-llegada);
+}
+
+.brand-mark .brand-frame {
+  transform-origin: 32px 32px;
+  transition: stroke-opacity 200ms ease, transform 280ms var(--ease-llegada);
+}
+
+.brand-mark:hover .brand-dot {
+  transform: scale(1.22);
+}
+
+.brand-mark:hover .brand-frame {
+  stroke-opacity: 0.9;
+  transform: scale(1.04);
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 200ms var(--ease-llegada), background-color 180ms ease;
+}
+
+.theme-toggle:hover .theme-dot {
+  transform: scale(1.28);
+  background: var(--accent);
+}
+
+/* ---------------- Hero: máscara tipográfica, cursor y capa de paralaje ---------------- */
+.hero-media-layer {
+  position: absolute;
+  inset: -4% -2%;
+  width: 104%;
+  height: 108%;
+  will-change: transform;
+}
+
+.titular-mascara {
+  overflow: hidden;
+  padding-bottom: 0.06em;
+}
+
+.titular-linea {
+  display: inline;
+}
+
+.hero-cursor {
+  display: inline-block;
+  width: 0.24em;
+  height: 0.72em;
+  margin-left: 0.14em;
+  background: var(--signal);
+  vertical-align: -0.05em;
+  border-radius: 2px;
+}
+
+/* ---------------- Foco óptico sutil en miniaturas de video ---------------- */
+.video-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--lx, 50%) var(--ly, 50%),
+    rgba(56, 189, 248, 0.24),
+    rgba(46, 229, 157, 0.06) 44%,
+    transparent 74%
+  );
+  transition: opacity 240ms ease;
+}
+
+.video-thumb-btn:hover .video-spotlight {
+  opacity: 1;
+}
+
+/* ---------------- Barra de filtros deslizante con clip-path ---------------- */
+.filtros-bar {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+}
+
+.filtro-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border: 0;
+  color: var(--ink-muted);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.87rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+
+.filtro-btn:hover {
+  color: var(--ink);
+}
+
+.filtro-btn[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.filtros-bar:not(.is-ready) .filtro-btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.filtros-capa-activa {
+  position: absolute;
+  inset: 4px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  pointer-events: none;
+  z-index: 2;
+  clip-path: inset(0 var(--pill-r, 0px) 0 var(--pill-l, 0px) round 999px);
+  transition: clip-path 320ms var(--ease-llegada);
+}
+
+.filtro-btn-espejo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  font-size: 0.87rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--accent-ink);
+}
+
+/* ---------------- Instrumentos SVG (Laboratorio y Consultoría) ---------------- */
+.gt-art-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gt-art {
+  display: block;
+  width: 84px;
+  height: auto;
+  flex-shrink: 0;
+  color: var(--ink);
+}
+
+.gt-art .pf {
+  fill: color-mix(in srgb, var(--surface) 88%, var(--accent) 12%);
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.gt-art .hatch {
+  fill: url(#gt-hd);
+  stroke: none;
+  color: var(--accent);
+}
+
+.gt-art .ink {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.3;
+}
+
+.gt-art .ink.thin {
+  stroke-width: 1;
+}
+
+.gt-art .ink.hair {
+  stroke-width: 0.75;
+  stroke: var(--border-strong);
+}
+
+.gt-art .acc-stroke {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+}
+
+.gt-art .acc-fill {
+  fill: var(--signal);
+  stroke: none;
+}
+
+.gt-compas-pierna-izq,
+.gt-compas-pierna-der {
+  transform-origin: 60px 14px;
+  transition: transform 340ms var(--ease-llegada);
+}
+
+.gt-compas-pierna-izq {
+  transform: rotate(var(--compas-ang, 20deg));
+}
+
+.gt-compas-pierna-der {
+  transform: rotate(calc(var(--compas-ang, 20deg) * -1));
+}
+
+.gt-compas-arco {
+  transform-origin: 60px 62px;
+  transition: stroke-dashoffset 360ms var(--ease-llegada), opacity 240ms ease;
+}
+
+.gt-prisma-orbita {
+  transform-origin: 60px 54px;
+}
+
+.rama-header-flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.compas-readout {
+  margin-top: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- Riel lateral de progreso (sólo pantallas anchas, sin tapar contenido) ---------------- */
+.progress-rail {
+  display: none;
+}
+
+@media (min-width: 1340px) {
+  .progress-rail {
+    position: fixed;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 10px 12px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(10px);
+  }
+
+  .progress-rail-list {
+    position: relative;
+    display: grid;
+    gap: 10px;
+  }
+
+  .progress-rail-diamond {
+    position: absolute;
+    left: -9px;
+    top: 0;
+    width: 6px;
+    height: 6px;
+    background: var(--signal);
+    transform: translate3d(0, calc(var(--rail-idx, 0) * 32px + 8px), 0) rotate(45deg);
+    transition: transform 320ms var(--ease-llegada);
+    pointer-events: none;
+  }
+
+  .progress-rail a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 24px;
+    height: 22px;
+    color: var(--ink-soft);
+    transition: color 180ms ease;
+  }
+
+  .progress-rail a span {
+    position: absolute;
+    right: 36px;
+    top: 50%;
+    transform: translateY(-50%) translateX(6px);
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease, transform 200ms var(--ease-llegada);
+  }
+
+  .progress-rail a:hover span,
+  .progress-rail a:focus-visible span {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+
+  .progress-rail a i {
+    position: relative;
+    display: block;
+    width: 24px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--border-strong);
+    overflow: hidden;
+  }
+
+  .progress-rail a i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: scaleX(var(--cap-prog, 0));
+    transform-origin: left;
+    transition: transform 120ms linear;
+  }
+}
+
+/* ---------------- Feedback en lista y footer ---------------- */
+.plain-list li {
+  transition: border-color 180ms ease;
+}
+
+.plain-list li:hover {
+  border-bottom-color: var(--accent);
+}
+
+.team-item {
+  transition: border-color 200ms ease;
+}
+
+.motion-toggle {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--ink-muted);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+}
+
+.motion-toggle:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   KEYFRAMES
+   ========================================================================== */
+
+@keyframes gt-aleja {
+  from {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes gt-baja-cab {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes gt-mascara-linea {
+  from {
+    opacity: 0;
+    transform: translateY(34%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gt-paso-hero {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gt-parpadeo {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes gt-pulso {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes gt-sello-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gt-sube-nuevo {
+  from {
+    opacity: 0.38;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   COREOGRAFÍA COMPLETA (sólo cuando el usuario permite movimiento)
+   ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 1. Llegada focal del hero (<= 900 ms, luego reposo real) */
+  html.js:not(.sin-movimiento) .hero-video {
+    animation: gt-aleja 900ms var(--ease-llegada) backwards;
+  }
+
+  html.js:not(.sin-movimiento) .hero-media-layer {
+    transform: translate3d(
+      calc(var(--mx, 0) * -8px),
+      calc(var(--sy, 0) * 0.22px + var(--my, 0) * -6px),
+      0
+    );
+  }
+
+  html.js:not(.sin-movimiento) .site-header {
+    animation: gt-baja-cab 540ms 140ms var(--ease-llegada) backwards;
+  }
+
+  html.js:not(.sin-movimiento) [data-hero-step='1'] {
+    animation: gt-mascara-linea 620ms 160ms var(--ease-llegada) backwards;
+  }
+
+  html.js:not(.sin-movimiento) [data-hero-step='2'] {
+    animation: gt-paso-hero 520ms 280ms var(--ease-llegada) backwards;
+  }
+
+  html.js:not(.sin-movimiento) [data-hero-step='3'] {
+    animation: gt-paso-hero 540ms 380ms var(--ease-llegada) backwards;
+  }
+
+  html.js:not(.sin-movimiento) .hero-cursor {
+    animation: gt-parpadeo 750ms 350ms step-end 4;
+  }
+
+  /* 2. Revelado único por sección ([data-reveal]) */
+  html.js:not(.sin-movimiento) .section-head[data-reveal] {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 600ms var(--ease-llegada), transform 600ms var(--ease-llegada);
+  }
+
+  html.js:not(.sin-movimiento) .section-head.is-in {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Cortina limpia para la tarjeta de video destacado */
+  html.js:not(.sin-movimiento) .featured-video[data-reveal] {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 640ms var(--ease-llegada), transform 640ms var(--ease-llegada);
+  }
+
+  html.js:not(.sin-movimiento) .featured-video[data-reveal] .featured-thumb {
+    clip-path: inset(0 0 18% 0 round 12px);
+    transition: clip-path 820ms var(--ease-cortina);
+  }
+
+  html.js:not(.sin-movimiento) .featured-video.is-in {
+    opacity: 1;
+    transform: none;
+  }
+
+  html.js:not(.sin-movimiento) .featured-video.is-in .featured-thumb {
+    clip-path: inset(0 round 12px);
+  }
+
+  /* 3. Instrumentos SVG de Laboratorio y Consultoría */
+  html.js:not(.sin-movimiento) .gt-prisma .gt-rayo {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 520ms var(--ease-llegada);
+  }
+
+  html.js:not(.sin-movimiento) .gt-prisma .gt-rayo-in {
+    transition-delay: 180ms;
+  }
+
+  html.js:not(.sin-movimiento) .gt-prisma .gt-rayo-mid {
+    transition-delay: 360ms;
+  }
+
+  html.js:not(.sin-movimiento) .gt-prisma .gt-rayo-out1,
+  html.js:not(.sin-movimiento) .gt-prisma .gt-rayo-out2 {
+    transition-delay: 520ms;
+  }
+
+  html.js:not(.sin-movimiento) .rama-col.is-in .gt-prisma .gt-rayo {
+    stroke-dashoffset: 0;
+  }
+
+  html.js:not(.sin-movimiento) .gt-prisma .gt-prisma-orbita {
+    transform: rotate(-80deg);
+    transition: transform 1s 180ms var(--ease-llegada);
+  }
+
+  html.js:not(.sin-movimiento) .rama-col.is-in .gt-prisma .gt-prisma-orbita {
+    transform: rotate(0deg);
+  }
+
+  html.js:not(.sin-movimiento) .rama-col.is-in:hover .gt-prisma .gt-prisma-orbita {
+    transform: rotate(45deg);
+    transition-delay: 40ms;
+  }
+
+  html.js:not(.sin-movimiento) .rama-col.is-in .gt-prisma .gt-prisma-pulso {
+    animation: gt-pulso 900ms 650ms ease-in-out 2;
+  }
+
+  html.js:not(.sin-movimiento) .rama-col[data-reveal]:not(.is-in) .gt-compas-pierna-izq,
+  html.js:not(.sin-movimiento) .rama-col[data-reveal]:not(.is-in) .gt-compas-pierna-der {
+    transform: rotate(4deg);
+  }
+
+  html.js:not(.sin-movimiento) .rama-col[data-reveal]:not(.is-in) .gt-compas-arco {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  html.js:not(.sin-movimiento) .rama-col.is-in .gt-compas-arco {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  /* 4. Cascada acotada para equipo y ramas (<= 240 ms) */
+  html.js:not(.sin-movimiento) .team-grid[data-reveal] .team-item,
+  html.js:not(.sin-movimiento) .contact-split[data-reveal] .branch-btn {
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 500ms var(--ease-llegada), transform 500ms var(--ease-llegada), border-color 180ms ease;
+    transition-delay: calc(min(var(--i, 0), 3) * 65ms + 80ms);
+  }
+
+  html.js:not(.sin-movimiento) .team-grid.is-in .team-item,
+  html.js:not(.sin-movimiento) .contact-split.is-in .branch-btn {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* 5. Elementos nuevos al filtrar */
+  html.js:not(.sin-movimiento) .entra-nuevo {
+    animation: gt-sube-nuevo 240ms var(--ease-llegada) backwards;
+    animation-delay: calc(min(var(--i, 0), 4) * 35ms);
+  }
+
+  /* 6. Entrada de modal y confirmación de formulario */
+  html.js:not(.sin-movimiento) .modal-panel,
+  html.js:not(.sin-movimiento) .form-success {
+    animation: gt-sello-entrada 260ms var(--ease-llegada) both;
+  }
+
+  /* 7. Menú móvil escalonado */
+  @media (max-width: 720px) {
+    html.js:not(.sin-movimiento) .main-nav a,
+    html.js:not(.sin-movimiento) .main-nav .theme-toggle {
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+
+    html.js:not(.sin-movimiento) .main-nav.is-open a,
+    html.js:not(.sin-movimiento) .main-nav.is-open .theme-toggle {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 220ms var(--ease-llegada), transform 220ms var(--ease-llegada);
+      transition-delay: calc(var(--mi, 0) * 36ms + 40ms);
+    }
+  }
+}
+
+/* ==========================================================================
+   RUTA DE MOVIMIENTO REDUCIDO (.sin-movimiento y prefers-reduced-motion)
+   Conserva feedback de color/borde/opacidad sin desplazamientos ni bucles.
+   ========================================================================== */
+
+html.sin-movimiento .filtros-capa-activa {
+  display: none !important;
+}
+
+html.sin-movimiento .filtros-bar.is-ready .filtro-btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+html.sin-movimiento .hero-media-layer,
+html.sin-movimiento .progress-rail-diamond,
+html.sin-movimiento .gt-compas-pierna-izq,
+html.sin-movimiento .gt-compas-pierna-der,
+html.sin-movimiento .brand-mark .brand-dot,
+html.sin-movimiento .brand-mark .brand-frame,
+html.sin-movimiento .theme-dot {
+  transition: none !important;
+}
+
+html.sin-movimiento .entra-nuevo,
+html.sin-movimiento .modal-panel,
+html.sin-movimiento .form-success {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filtros-capa-activa {
+    display: none !important;
+  }
+
+  .filtros-bar.is-ready .filtro-btn[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .hero-media-layer {
+    transform: none !important;
+  }
+
+  .entra-nuevo,
+  .modal-panel,
+  .form-success {
+    animation: none !important;
+  }
+}

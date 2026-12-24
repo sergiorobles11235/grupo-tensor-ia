@@ -41,6 +41,7 @@ export function Header({ theme, onToggleTheme }) {
           >
             <rect width="64" height="64" rx="14" fill="currentColor" fillOpacity="0.08" />
             <rect
+              className="brand-frame"
               x="4"
               y="4"
               width="56"
@@ -51,16 +52,17 @@ export function Header({ theme, onToggleTheme }) {
               strokeWidth="2.5"
             />
             <path d="M18 22H46M32 22V44" stroke="currentColor" strokeWidth="6" strokeLinecap="square" />
-            <circle cx="46" cy="42" r="5" fill="#2EE59D" />
+            <circle className="brand-dot" cx="46" cy="42" r="5" fill="#2EE59D" />
           </svg>
           <span>{SITE_INFO.nombre}</span>
         </a>
 
         <nav className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Navegación principal">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.map((item, i) => (
             <a
               key={item.href}
               href={item.href}
+              style={{ '--mi': i }}
               onClick={() => setMenuOpen(false)}
             >
               {item.label}
@@ -70,10 +72,12 @@ export function Header({ theme, onToggleTheme }) {
           <button
             type="button"
             className="theme-toggle"
-            onClick={onToggleTheme}
+            style={{ '--mi': NAV_ITEMS.length }}
+            onClick={(e) => onToggleTheme(e)}
             aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
           >
-            {theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+            <span className="theme-dot" aria-hidden="true" />
+            <span>{theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}</span>
           </button>
         </nav>
 

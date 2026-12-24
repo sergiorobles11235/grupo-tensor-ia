@@ -1,6 +1,6 @@
 import { SITE_INFO } from '../config';
 
-export function Footer() {
+export function Footer({ reducedMotion = false, onToggleMotion }) {
   return (
     <footer className="site-footer">
       <div className="container footer-inner">
@@ -16,7 +16,19 @@ export function Footer() {
           <a href="#contacto">Contacto</a>
         </nav>
 
-        <p className="footer-copy">© {SITE_INFO.anio} {SITE_INFO.nombre}</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          {onToggleMotion && (
+            <button
+              type="button"
+              className="motion-toggle"
+              onClick={onToggleMotion}
+              aria-pressed={reducedMotion}
+            >
+              {reducedMotion ? 'Activar animaciones' : 'Reducir movimiento'}
+            </button>
+          )}
+          <p className="footer-copy">© {SITE_INFO.anio} {SITE_INFO.nombre}</p>
+        </div>
       </div>
     </footer>
   );

@@ -4,7 +4,7 @@ export function EquipoSection() {
   return (
     <section className="section" id="equipo" aria-labelledby="equipo-title">
       <div className="container">
-        <div className="section-head">
+        <div className="section-head" data-reveal>
           <div>
             <h2 id="equipo-title">Equipo</h2>
             <p className="section-desc">
@@ -14,10 +14,9 @@ export function EquipoSection() {
           </div>
         </div>
 
-        <ul className="team-grid">
-          {TEAM_MEMBERS.map((member) => (
-            <li key={member.nombre} className="team-item">
-              <div className="team-accent" aria-hidden="true" />
+        <ul className="team-grid" data-reveal>
+          {TEAM_MEMBERS.map((member, i) => (
+            <li key={member.nombre} className="team-item" style={{ '--i': i }}>
               <h3>{member.nombre}</h3>
               <p className="team-role">{member.rol}</p>
               <p className="team-focus">{member.enfoque}</p>

@@ -71,7 +71,7 @@ export function HeroSection({ reducedMotion = false }) {
 
         <div className="hero-meta" data-hero-step="3">
           <span className="hero-caption">
-            Loop de demostración: ViVa-SAFELAND en Tlaquepaque
+            Volumen tensorial 3D · Grupo Tensor IA
           </span>
           <button
             type="button"

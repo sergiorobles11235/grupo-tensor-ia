@@ -136,6 +136,10 @@
   background: color-mix(in srgb, var(--surface) 72%, transparent);
 }
 
+.filtros-bar.is-wrapped {
+  border-radius: 16px;
+}
+
 .filtro-btn {
   position: relative;
   z-index: 1;
@@ -179,6 +183,10 @@
   transition: clip-path 320ms var(--ease-llegada);
 }
 
+.filtros-bar:not(.is-ready) .filtros-capa-activa {
+  display: none;
+}
+
 .filtro-btn-espejo {
   display: inline-flex;
   align-items: center;
@@ -189,6 +197,13 @@
   line-height: 1.2;
   white-space: nowrap;
   color: var(--accent-ink);
+}
+
+@media (max-width: 720px) {
+  .filtro-btn,
+  .filtro-btn-espejo {
+    min-height: 44px;
+  }
 }
 
 /* ---------------- Instrumentos SVG (Laboratorio y Consultoría) ---------------- */

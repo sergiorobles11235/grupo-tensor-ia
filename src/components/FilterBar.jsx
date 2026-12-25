@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
- * Barra de filtros con pastilla deslizante recortada por clip-path,
- * adaptada del prototipo editorial para garantizar contraste exacto en cada letra.
+ * La pastilla deslizante se usa cuando los filtros caben en una sola fila.
  */
 export function FilterBar({ options, active, onSelect, label }) {
   const barRef = useRef(null);
-  const [clipVars, setClipVars] = useState({ left: 0, rightInset: 100, ready: false });
+  const [clipVars, setClipVars] = useState({ left: 0, rightInset: 0, ready: false, wrapped: false });
 
   const measureButton = (btn) => {
     const bar = barRef.current;
@@ -14,12 +13,18 @@ export function FilterBar({ options, active, onSelect, label }) {
     const barRect = bar.getBoundingClientRect();
     const btnRect = btn.getBoundingClientRect();
     if (barRect.width <= 0) return;
+    const lastButton = bar.querySelector('button:last-of-type');
+    const wrapped = bar.firstElementChild.offsetTop !== lastButton.offsetTop;
+    if (wrapped) {
+      setClipVars({ left: 0, rightInset: 0, ready: false, wrapped: true });
+      return;
+    }
     // Compensar los 4px de padding interior del contenedor .filtros-capa-activa
-    const innerLeft = barRect.left + 4;
-    const innerWidth = barRect.width - 8;
+    const innerLeft = barRect.left + bar.clientLeft + 4;
+    const innerWidth = bar.clientWidth - 8;
     const leftPx = Math.max(0, btnRect.left - innerLeft);
     const rightInsetPx = Math.max(0, innerWidth - (leftPx + btnRect.width));
-    setClipVars({ left: leftPx, rightInset: rightInsetPx, ready: true });
+    setClipVars({ left: leftPx, rightInset: rightInsetPx, ready: true, wrapped: false });
   };
 
   useLayoutEffect(() => {
@@ -45,7 +50,7 @@ export function FilterBar({ options, active, onSelect, label }) {
 
   return (
     <div
-      className={`filtros-bar${clipVars.ready ? ' is-ready' : ''}`}
+      className={`filtros-bar${clipVars.ready ? ' is-ready' : ''}${clipVars.wrapped ? ' is-wrapped' : ''}`}
       ref={barRef}
       role="group"
       aria-label={label}
@@ -60,10 +65,7 @@ export function FilterBar({ options, active, onSelect, label }) {
           type="button"
           className="filtro-btn"
           aria-pressed={active === opt}
-          onClick={(e) => {
-            measureButton(e.currentTarget);
-            onSelect(opt);
-          }}
+          onClick={() => onSelect(opt)}
         >
           <span>{opt}</span>
         </button>

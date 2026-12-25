@@ -78,7 +78,7 @@ export const TEAM_MEMBERS = [
     enfoque: 'Visión por computadora, percepción 3D y despliegue.',
     bio: 'Trabaja en visión por computadora, percepción 3D y despliegue de modelos en escenarios reales.',
     etiqueta: 'Visión 3D y despliegue',
-    foto: null,
+    foto: './media/sergio-robles.jpg',
     enlaces: [],
   },
   {

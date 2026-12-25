@@ -1045,8 +1045,8 @@ main,
 
 .team-sigla {
   position: relative;
-  width: 68px;
-  height: 68px;
+  width: 80px;
+  height: 80px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -1069,11 +1069,21 @@ main,
   pointer-events: none;
 }
 
-.team-sigla img {
+.team-sigla-media {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: block;
+}
+
+.team-sigla-media img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 50%;
+  object-position: 48% 34%;
+  transform: scale(1.45);
+  transform-origin: 48% 36%;
 }
 
 .team-front-text {

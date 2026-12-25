@@ -82,7 +82,9 @@ export function EquipoSection() {
                   <div className="team-face team-front">
                     <span className="team-sigla" aria-hidden={!member.foto}>
                       {member.foto ? (
-                        <img src={member.foto} alt={`Retrato de ${member.nombre}`} loading="lazy" />
+                        <span className="team-sigla-media">
+                          <img src={member.foto} alt={`Retrato de ${member.nombre}`} loading="lazy" />
+                        </span>
                       ) : (
                         <span>{member.siglas}</span>
                       )}

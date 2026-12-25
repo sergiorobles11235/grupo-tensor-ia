@@ -1,11 +1,11 @@
 export const RAIL_CHAPTERS = [
-  { id: 'inicio', label: 'Inicio' },
-  { id: 'demos', label: 'Demos' },
-  { id: 'situaciones', label: 'Situaciones' },
-  { id: 'ramas', label: 'Qué hacemos' },
-  { id: 'equipo', label: 'Equipo' },
-  { id: 'compromisos', label: 'Compromisos' },
-  { id: 'contacto', label: 'Contacto' },
+  { id: 'inicio', label: 'Inicio', greek: 'α' },
+  { id: 'demos', label: 'Demos', greek: 'β' },
+  { id: 'situaciones', label: 'Situaciones', greek: 'γ' },
+  { id: 'ramas', label: 'Qué hacemos', greek: 'δ' },
+  { id: 'equipo', label: 'Equipo', greek: 'ε' },
+  { id: 'compromisos', label: 'Compromisos', greek: 'ζ' },
+  { id: 'contacto', label: 'Contacto', greek: 'η' },
 ];
 
 export function ScrollProgressRail({ activeId }) {
@@ -30,10 +30,11 @@ export function ScrollProgressRail({ activeId }) {
               href={`#${ch.id}`}
               data-rail-id={ch.id}
               aria-current={isCurrent ? 'true' : undefined}
-              style={{ '--cap-prog': isCurrent ? '0.4' : '0' }}
+              style={{ '--cap-prog': isCurrent ? '0.35' : '0' }}
             >
               <span>{ch.label}</span>
               <i aria-hidden="true" />
+              <em>{ch.greek}</em>
             </a>
           );
         })}

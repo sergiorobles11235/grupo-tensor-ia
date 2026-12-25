@@ -16,6 +16,7 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
   const [submitted, setSubmitted] = useState(null);
 
   const activeBranch = CONTACT_BRANCHES.find((b) => b.id === branchId) || CONTACT_BRANCHES[0];
+  const activeBranchIdx = Math.max(0, CONTACT_BRANCHES.findIndex((b) => b.id === branchId));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -87,7 +88,13 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
         </div>
 
         <div className="contact-split" data-reveal>
-          <div className="branch-list" role="group" aria-label="Rama de interés">
+          <div
+            className="branch-list"
+            role="group"
+            aria-label="Rama de interés"
+            style={{ '--branch-idx': activeBranchIdx }}
+          >
+            <span className="branch-fiel" aria-hidden="true" />
             {CONTACT_BRANCHES.map((opt, i) => (
               <button
                 key={opt.id}
@@ -97,8 +104,10 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
                 aria-pressed={branchId === opt.id}
                 onClick={() => setBranchId(opt.id)}
               >
-                <strong>{opt.titulo}</strong>
-                <span>{opt.desc}</span>
+                <span className="branch-btn-in">
+                  <strong>{opt.titulo}</strong>
+                  <span>{opt.desc}</span>
+                </span>
               </button>
             ))}
           </div>

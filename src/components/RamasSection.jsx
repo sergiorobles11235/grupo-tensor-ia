@@ -55,6 +55,7 @@ export function RamasSection() {
 
         <div className="ramas-split">
           <div className="rama-col" data-reveal>
+            <span className="gt-corners" aria-hidden="true" />
             <div className="rama-header rama-header-flex">
               <div>
                 <h3>Laboratorio I+D</h3>
@@ -76,6 +77,7 @@ export function RamasSection() {
           </div>
 
           <div className="rama-col" data-reveal>
+            <span className="gt-corners" aria-hidden="true" />
             <div className="rama-header rama-header-flex">
               <div>
                 <h3>Consultoría e ingeniería</h3>

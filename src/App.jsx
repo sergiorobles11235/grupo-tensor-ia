@@ -4,6 +4,7 @@ import { EngravingDefs } from './components/Instruments';
 import { TensorBackground } from './components/TensorBackground';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
+import { ProofStrip } from './components/ProofStrip';
 import { VideosSection } from './components/VideosSection';
 import { VideoModal } from './components/VideoModal';
 import { RamasSection } from './components/RamasSection';
@@ -11,8 +12,10 @@ import { EquipoSection } from './components/EquipoSection';
 import { ContactoSection } from './components/ContactoSection';
 import { Footer } from './components/Footer';
 import { ScrollProgressRail, RAIL_CHAPTERS } from './components/ScrollProgressRail';
+import { VIDEOS } from './data/videos';
 
 const SECTION_IDS = RAIL_CHAPTERS.map((c) => c.id);
+const FEATURED_VIDEO = VIDEOS.find((v) => v.destacado) || VIDEOS[0];
 
 export default function App() {
   const [theme, setTheme] = useState(() => {
@@ -39,6 +42,7 @@ export default function App() {
     }
   });
   const [selectedVideo, setSelectedVideo] = useState(null);
+  const [contactBranch, setContactBranch] = useState('consultoria');
   const [activeId, setActiveId] = useState('inicio');
 
   useEffect(() => {
@@ -182,6 +186,16 @@ export default function App() {
     });
   };
 
+  const handleContactFromVideo = (branch) => {
+    setContactBranch(branch);
+    setSelectedVideo(null);
+    requestAnimationFrame(() => {
+      document.getElementById('contacto')?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+    });
+  };
+
   return (
     <div className="site-shell">
       <TensorBackground
@@ -201,11 +215,17 @@ export default function App() {
         <HeroSection
           paused={bgPaused}
           onTogglePause={() => setBgPaused((prev) => !prev)}
+          onPlayFeatured={() => setSelectedVideo(FEATURED_VIDEO)}
+          featuredDuration={FEATURED_VIDEO?.duracion}
         />
+        <ProofStrip />
         <VideosSection onOpenVideo={setSelectedVideo} />
         <RamasSection />
         <EquipoSection />
-        <ContactoSection />
+        <ContactoSection
+          branchId={contactBranch}
+          onBranchChange={setContactBranch}
+        />
       </main>
 
       <Footer
@@ -214,7 +234,11 @@ export default function App() {
       />
 
       {selectedVideo && (
-        <VideoModal video={selectedVideo} onClose={() => setSelectedVideo(null)} />
+        <VideoModal
+          video={selectedVideo}
+          onClose={() => setSelectedVideo(null)}
+          onContactFromVideo={handleContactFromVideo}
+        />
       )}
     </div>
   );

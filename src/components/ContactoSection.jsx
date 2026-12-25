@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { WEB3FORMS_ACCESS_KEY } from '../config';
 import { CONTACT_BRANCHES } from '../data/contenido';
 
-export function ContactoSection() {
-  const [branchId, setBranchId] = useState('consultoria');
+export function ContactoSection({ branchId: controlledBranch, onBranchChange }) {
+  const [localBranch, setLocalBranch] = useState('consultoria');
+  const branchId = controlledBranch ?? localBranch;
+  const setBranchId = onBranchChange ?? setLocalBranch;
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [organizacion, setOrganizacion] = useState('');

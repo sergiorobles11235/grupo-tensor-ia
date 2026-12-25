@@ -1,8 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-export function VideoModal({ video, onClose }) {
+export function VideoModal({ video, onClose, onContactFromVideo }) {
   const closeBtnRef = useRef(null);
   const dialogRef = useRef(null);
+  const [activeChapterIdx, setActiveChapterIdx] = useState(0);
+
+  useEffect(() => {
+    setActiveChapterIdx(0);
+  }, [video?.id]);
 
   useEffect(() => {
     const prevFocus = document.activeElement;
@@ -45,6 +50,10 @@ export function VideoModal({ video, onClose }) {
     if (e.target === e.currentTarget) onClose();
   };
 
+  const capitulos = video.capitulos || [];
+  const activeChapter = capitulos[activeChapterIdx] || capitulos[0] || null;
+  const startSeconds = activeChapter?.segundos ?? 0;
+
   return (
     <div
       className="modal-backdrop"
@@ -79,7 +88,8 @@ export function VideoModal({ video, onClose }) {
         <div className="modal-media">
           {video.youtubeId ? (
             <iframe
-              src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&rel=0`}
+              key={`${video.youtubeId}-${startSeconds}`}
+              src={`https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&rel=0&start=${startSeconds}`}
               title={video.titulo}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
@@ -98,6 +108,26 @@ export function VideoModal({ video, onClose }) {
           )}
         </div>
 
+        {capitulos.length > 0 && (
+          <div className="chapter-bar" role="group" aria-label="Capítulos del video">
+            <span className="chapter-label">Capítulos</span>
+            <div className="chapter-row">
+              {capitulos.map((cap, idx) => (
+                <button
+                  key={cap.tiempo}
+                  type="button"
+                  className={`chapter-btn${idx === activeChapterIdx ? ' is-active' : ''}`}
+                  aria-pressed={idx === activeChapterIdx}
+                  onClick={() => setActiveChapterIdx(idx)}
+                >
+                  <span className="chapter-time">{cap.tiempo}</span>
+                  <span>{cap.titulo}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="modal-body">
           <p>{video.resumen}</p>
           {video.detalles?.length > 0 && (
@@ -106,6 +136,21 @@ export function VideoModal({ video, onClose }) {
                 <li key={item}>{item}</li>
               ))}
             </ul>
+          )}
+
+          {onContactFromVideo && (
+            <div className="modal-footer-cta">
+              <span className="modal-footer-note">
+                ¿Evaluando una solución similar en tu organización?
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onContactFromVideo(video.ramaContacto || 'consultoria')}
+              >
+                Hablar sobre un proyecto similar
+              </button>
+            </div>
           )}
         </div>
       </div>

@@ -26,9 +26,6 @@ export function HeroSection({ paused = false, onTogglePause }) {
         </div>
 
         <div className="hero-meta" data-hero-step="3">
-          <span className="hero-caption">
-            Escena WebGL en tiempo real · Grupo Tensor IA
-          </span>
           <button
             type="button"
             className="hero-pause-btn"

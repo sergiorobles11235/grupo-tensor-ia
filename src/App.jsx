@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { EngravingDefs } from './components/Instruments';
+import { TensorBackground } from './components/TensorBackground';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { VideosSection } from './components/VideosSection';
@@ -30,8 +31,19 @@ export default function App() {
       return false;
     }
   });
+  const [bgPaused, setBgPaused] = useState(() => {
+    try {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+      return false;
+    }
+  });
   const [selectedVideo, setSelectedVideo] = useState(null);
   const [activeId, setActiveId] = useState('inicio');
+
+  useEffect(() => {
+    setBgPaused(reducedMotion);
+  }, [reducedMotion]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -92,18 +104,13 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
 
-  // Controlador unificado de scroll: progreso por capítulo (--cap-prog) y paralaje del hero (--sy)
+  // Progreso continuo por capítulo (--cap-prog) en el riel lateral
   useEffect(() => {
-    const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const motionOff = reducedMotion || mqReduce.matches;
-    let currentSy = window.scrollY;
     let raf = 0;
 
     const tick = () => {
       raf = 0;
       const vh = window.innerHeight;
-      let needsNext = false;
-
       SECTION_IDS.forEach((id) => {
         const sec = document.getElementById(id);
         const link = document.querySelector(`[data-rail-id="${id}"]`);
@@ -114,24 +121,6 @@ export default function App() {
         const clamped = Math.min(1, Math.max(0, raw));
         link.style.setProperty('--cap-prog', clamped.toFixed(3));
       });
-
-      if (motionOff) return;
-
-      const hero = document.getElementById('inicio');
-      if (hero) {
-        const targetSy = Math.min(window.scrollY, hero.offsetHeight);
-        currentSy += (targetSy - currentSy) * 0.24;
-        if (Math.abs(targetSy - currentSy) > 0.4) {
-          needsNext = true;
-        } else {
-          currentSy = targetSy;
-        }
-        hero.style.setProperty('--sy', currentSy.toFixed(1));
-      }
-
-      if (needsNext) {
-        raf = requestAnimationFrame(tick);
-      }
     };
 
     const schedule = () => {
@@ -146,47 +135,7 @@ export default function App() {
       window.removeEventListener('resize', schedule);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [reducedMotion]);
-
-  // Profundidad sutil de puntero en el hero (solo pointer: fine y movimiento activo)
-  useEffect(() => {
-    const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const mqFine = window.matchMedia('(pointer: fine)');
-    if (reducedMotion || mqReduce.matches || !mqFine.matches) return undefined;
-
-    const hero = document.getElementById('inicio');
-    if (!hero) return undefined;
-
-    let tx = 0;
-    let ty = 0;
-    let cx = 0;
-    let cy = 0;
-    let raf = 0;
-
-    const step = () => {
-      raf = 0;
-      cx += (tx - cx) * 0.1;
-      cy += (ty - cy) * 0.1;
-      hero.style.setProperty('--mx', cx.toFixed(4));
-      hero.style.setProperty('--my', cy.toFixed(4));
-      if (Math.abs(tx - cx) > 0.002 || Math.abs(ty - cy) > 0.002) {
-        raf = requestAnimationFrame(step);
-      }
-    };
-
-    const onMove = (e) => {
-      if (window.scrollY > hero.offsetHeight) return;
-      tx = (e.clientX / window.innerWidth - 0.5) * 2;
-      ty = (e.clientY / window.innerHeight - 0.5) * 2;
-      if (!raf) raf = requestAnimationFrame(step);
-    };
-
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [reducedMotion]);
+  }, []);
 
   // Cortina circular al alternar entre Oscuro y Claro (View Transitions API)
   const toggleTheme = (event) => {
@@ -235,6 +184,11 @@ export default function App() {
 
   return (
     <div className="site-shell">
+      <TensorBackground
+        theme={theme}
+        paused={bgPaused}
+        reducedMotion={reducedMotion}
+      />
       <EngravingDefs />
       <a className="skip-link" href="#contenido">
         Saltar al contenido
@@ -244,7 +198,10 @@ export default function App() {
       <ScrollProgressRail activeId={activeId} />
 
       <main id="contenido">
-        <HeroSection reducedMotion={reducedMotion} />
+        <HeroSection
+          paused={bgPaused}
+          onTogglePause={() => setBgPaused((prev) => !prev)}
+        />
         <VideosSection onOpenVideo={setSelectedVideo} />
         <RamasSection />
         <EquipoSection />

@@ -85,15 +85,7 @@
   background: var(--accent);
 }
 
-/* ---------------- Hero: máscara tipográfica, cursor y capa de paralaje ---------------- */
-.hero-media-layer {
-  position: absolute;
-  inset: -4% -2%;
-  width: 104%;
-  height: 108%;
-  will-change: transform;
-}
-
+/* ---------------- Hero: máscara tipográfica y cursor ---------------- */
 .titular-mascara {
   overflow: hidden;
   padding-bottom: 0.06em;
@@ -497,18 +489,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* 1. Llegada focal del hero (<= 900 ms, luego reposo real) */
-  html.js:not(.sin-movimiento) .hero-video {
-    animation: gt-aleja 900ms var(--ease-llegada) backwards;
-  }
-
-  html.js:not(.sin-movimiento) .hero-media-layer {
-    transform: translate3d(
-      calc(var(--mx, 0) * -8px),
-      calc(var(--sy, 0) * 0.22px + var(--my, 0) * -6px),
-      0
-    );
-  }
-
   html.js:not(.sin-movimiento) .site-header {
     animation: gt-baja-cab 540ms 140ms var(--ease-llegada) backwards;
   }
@@ -681,7 +661,6 @@ html.sin-movimiento .filtros-bar.is-ready .filtro-btn[aria-pressed='true'] {
   color: var(--accent-ink);
 }
 
-html.sin-movimiento .hero-media-layer,
 html.sin-movimiento .progress-rail-diamond,
 html.sin-movimiento .gt-compas-pierna-izq,
 html.sin-movimiento .gt-compas-pierna-der,
@@ -705,10 +684,6 @@ html.sin-movimiento .form-success {
   .filtros-bar.is-ready .filtro-btn[aria-pressed='true'] {
     background: var(--accent);
     color: var(--accent-ink);
-  }
-
-  .hero-media-layer {
-    transform: none !important;
   }
 
   .entra-nuevo,

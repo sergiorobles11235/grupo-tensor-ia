@@ -140,8 +140,25 @@ ul {
 }
 
 .site-shell {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   overflow-x: clip;
+}
+
+.tensor-bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+main,
+.site-footer {
+  position: relative;
+  z-index: 1;
 }
 
 .container {
@@ -157,7 +174,7 @@ ul {
   right: 0;
   z-index: 100;
   height: 74px;
-  color: #f8fafc;
+  color: var(--ink);
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   border-bottom: 1px solid transparent;
 }
@@ -251,26 +268,22 @@ ul {
   min-height: min(92vh, 840px);
   display: flex;
   align-items: flex-end;
-  color: #f8fafc;
-  background: #0b111b;
+  color: var(--ink);
+  background: transparent;
   overflow: hidden;
-}
-
-.hero-media {
-  position: absolute;
-  inset: 0;
-}
-
-.hero-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .hero-scrim {
   position: absolute;
   inset: 0;
-  background: var(--hero-scrim);
+  pointer-events: none;
+  background: linear-gradient(
+    98deg,
+    color-mix(in srgb, var(--bg) 92%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 68%, transparent) 38%,
+    color-mix(in srgb, var(--bg) 12%, transparent) 72%,
+    transparent 100%
+  );
 }
 
 .hero-content {
@@ -292,14 +305,14 @@ ul {
 .hero-title {
   font-size: clamp(2.35rem, 5.2vw, 4.1rem);
   font-weight: 700;
-  color: #ffffff;
+  color: var(--ink);
 }
 
 .hero-lead {
   margin-top: 20px;
   max-width: 58ch;
   font-size: clamp(1.02rem, 1.5vw, 1.2rem);
-  color: #dce6f4;
+  color: var(--ink-muted);
   line-height: 1.58;
 }
 
@@ -316,22 +329,23 @@ ul {
   gap: 14px;
   flex-wrap: wrap;
   font-size: 0.86rem;
-  color: #cbd5e1;
+  color: var(--ink-muted);
 }
 
 .hero-pause-btn {
-  background: rgba(11, 17, 27, 0.72);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   padding: 7px 14px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  backdrop-filter: blur(8px);
 }
 
 .hero-pause-btn:hover {
-  border-color: #38bdf8;
+  border-color: var(--accent);
 }
 
 /* Buttons */
@@ -363,14 +377,15 @@ ul {
 }
 
 .btn-ghost {
-  background: rgba(11, 17, 27, 0.52);
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.35);
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
+  color: var(--ink);
+  border-color: var(--border-strong);
+  backdrop-filter: blur(8px);
 }
 
 .btn-ghost:hover {
-  border-color: #ffffff;
-  background: rgba(11, 17, 27, 0.78);
+  border-color: var(--accent);
+  background: var(--surface-hover);
 }
 
 .btn-secondary {
@@ -387,10 +402,15 @@ ul {
 .section {
   padding-block: 88px;
   scroll-margin-top: 74px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg) 78%, transparent),
+    color-mix(in srgb, var(--bg) 88%, transparent)
+  );
 }
 
 .section-alt {
-  background: var(--bg-alt);
+  background: color-mix(in srgb, var(--bg-alt) 84%, transparent);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
@@ -1129,6 +1149,15 @@ ul {
 
   .hero {
     min-height: 78vh;
+  }
+
+  .hero-scrim {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg) 52%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 62%, transparent) 58%,
+      color-mix(in srgb, var(--bg) 90%, transparent) 100%
+    );
   }
 
   .hero-content {

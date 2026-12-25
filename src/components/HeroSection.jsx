@@ -1,51 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { SITE_INFO } from '../config';
-
-export function HeroSection({ reducedMotion = false }) {
-  const videoRef = useRef(null);
-  const [paused, setPaused] = useState(() => {
-    try {
-      return reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    if (reducedMotion) {
-      setPaused(true);
-    }
-  }, [reducedMotion]);
-
-  useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    if (paused) {
-      vid.pause();
-    } else {
-      vid.play().catch(() => {
-        setPaused(true);
-      });
-    }
-  }, [paused]);
-
+export function HeroSection({ paused = false, onTogglePause }) {
   return (
     <section className="hero" id="inicio" aria-labelledby="hero-title">
-      <div className="hero-media" aria-hidden="true">
-        <div className="hero-media-layer">
-          <video
-            ref={videoRef}
-            className="hero-video"
-            src={SITE_INFO.heroLoopSrc}
-            poster={SITE_INFO.heroPosterSrc}
-            muted
-            loop
-            playsInline
-            preload="metadata"
-          />
-        </div>
-        <div className="hero-scrim" />
-      </div>
+      <div className="hero-scrim" aria-hidden="true" />
 
       <div className="container hero-content">
         <div className="hero-copy">
@@ -71,15 +27,15 @@ export function HeroSection({ reducedMotion = false }) {
 
         <div className="hero-meta" data-hero-step="3">
           <span className="hero-caption">
-            Volumen tensorial 3D · Grupo Tensor IA
+            Escena WebGL en tiempo real · Grupo Tensor IA
           </span>
           <button
             type="button"
             className="hero-pause-btn"
-            onClick={() => setPaused((prev) => !prev)}
+            onClick={onTogglePause}
             aria-pressed={paused}
           >
-            {paused ? 'Reanudar video' : 'Pausar video'}
+            {paused ? 'Reanudar fondo 3D' : 'Pausar fondo 3D'}
           </button>
         </div>
       </div>

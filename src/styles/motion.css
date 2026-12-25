@@ -114,7 +114,7 @@
   background: radial-gradient(
     280px circle at var(--lx, 50%) var(--ly, 50%),
     rgba(56, 189, 248, 0.24),
-    rgba(46, 229, 157, 0.06) 44%,
+    rgba(249, 115, 22, 0.09) 44%,
     transparent 74%
   );
   transition: opacity 240ms ease;
@@ -165,8 +165,8 @@
 }
 
 .filtros-bar:not(.is-ready) .filtro-btn[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--signal);
+  color: var(--signal-ink);
 }
 
 .filtros-capa-activa {
@@ -175,8 +175,8 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 6px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--signal);
+  color: var(--signal-ink);
   pointer-events: none;
   z-index: 2;
   clip-path: inset(0 var(--pill-r, 0px) 0 var(--pill-l, 0px) round 999px);
@@ -196,7 +196,7 @@
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
-  color: var(--accent-ink);
+  color: var(--signal-ink);
 }
 
 @media (max-width: 720px) {
@@ -686,8 +686,8 @@ html.sin-movimiento .filtros-capa-activa {
 }
 
 html.sin-movimiento .filtros-bar.is-ready .filtro-btn[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--signal);
+  color: var(--signal-ink);
 }
 
 html.sin-movimiento .progress-rail-diamond,
@@ -761,8 +761,8 @@ html.sin-movimiento .team-face {
   }
 
   .filtros-bar.is-ready .filtro-btn[aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--accent-ink);
+    background: var(--signal);
+    color: var(--signal-ink);
   }
 
   .entra-nuevo,

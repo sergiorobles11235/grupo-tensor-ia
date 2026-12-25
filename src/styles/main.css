@@ -1,50 +1,54 @@
 :root,
 :root[data-theme='dark'] {
-  --bg: #0b111b;
-  --bg-alt: #0f1726;
-  --surface: #131e31;
-  --surface-hover: #18253c;
+  --bg: #0a131c;
+  --bg-alt: #0e1925;
+  --surface: #122130;
+  --surface-hover: #172a3d;
   --border: rgba(148, 163, 184, 0.2);
   --border-strong: rgba(148, 163, 184, 0.36);
   --ink: #f8fafc;
-  --ink-muted: #a3b3c9;
-  --ink-soft: #7f91aa;
+  --ink-muted: #94a8ba;
+  --ink-soft: #758ca1;
   --accent: #38bdf8;
   --accent-ink: #07131e;
-  --signal: #2ee59d;
+  --signal: #f97316;
+  --signal-ink: #0b0f14;
+  --success: #2ee59d;
   --danger: #f87171;
-  --header-bg: rgba(11, 17, 27, 0.86);
+  --header-bg: rgba(10, 19, 28, 0.86);
   --hero-scrim: linear-gradient(
     180deg,
-    rgba(11, 17, 27, 0.52) 0%,
-    rgba(11, 17, 27, 0.34) 36%,
-    rgba(11, 17, 27, 0.84) 80%,
-    rgba(11, 17, 27, 0.98) 100%
+    rgba(10, 19, 28, 0.52) 0%,
+    rgba(10, 19, 28, 0.34) 36%,
+    rgba(10, 19, 28, 0.84) 80%,
+    rgba(10, 19, 28, 0.98) 100%
   );
   --shadow-modal: 0 32px 84px rgba(0, 0, 0, 0.65);
 }
 
 :root[data-theme='light'] {
-  --bg: #f7f9fc;
-  --bg-alt: #edf2f7;
+  --bg: #f6f9fb;
+  --bg-alt: #ebf1f6;
   --surface: #ffffff;
-  --surface-hover: #f1f5f9;
+  --surface-hover: #eff4f8;
   --border: rgba(15, 23, 42, 0.14);
   --border-strong: rgba(15, 23, 42, 0.28);
-  --ink: #0f172a;
+  --ink: #0c1b2a;
   --ink-muted: #475569;
   --ink-soft: #64748b;
   --accent: #0284c7;
   --accent-ink: #ffffff;
-  --signal: #059669;
+  --signal: #ea580c;
+  --signal-ink: #ffffff;
+  --success: #059669;
   --danger: #dc2626;
-  --header-bg: rgba(247, 249, 252, 0.9);
+  --header-bg: rgba(246, 249, 251, 0.9);
   --hero-scrim: linear-gradient(
     180deg,
-    rgba(11, 17, 27, 0.56) 0%,
-    rgba(11, 17, 27, 0.36) 36%,
-    rgba(11, 17, 27, 0.82) 82%,
-    rgba(11, 17, 27, 0.95) 100%
+    rgba(10, 19, 28, 0.56) 0%,
+    rgba(10, 19, 28, 0.36) 36%,
+    rgba(10, 19, 28, 0.82) 82%,
+    rgba(10, 19, 28, 0.95) 100%
   );
   --shadow-modal: 0 28px 72px rgba(15, 23, 42, 0.28);
 }
@@ -203,6 +207,10 @@ main,
   font-size: 1.08rem;
   letter-spacing: -0.02em;
   white-space: nowrap;
+}
+
+.brand-ia {
+  color: var(--signal);
 }
 
 .main-nav {
@@ -542,7 +550,7 @@ main,
   border-radius: 12px;
   overflow: hidden;
   cursor: pointer;
-  background: #0b111b;
+  background: #0a131c;
 }
 
 .video-thumb-btn img {
@@ -617,6 +625,11 @@ main,
   font-size: 0.88rem;
   font-weight: 500;
   color: var(--ink-muted);
+}
+
+.meta-cat {
+  color: var(--signal);
+  font-weight: 600;
 }
 
 .sep {
@@ -1528,7 +1541,11 @@ main,
   gap: 8px;
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--signal);
+  color: var(--success);
+}
+
+.success-indicator .status-dot {
+  background: var(--success);
 }
 
 .form-success h3 {
@@ -1556,7 +1573,13 @@ main,
 
 .footer-brand {
   display: grid;
-  gap: 2px;
+  gap: 4px;
+}
+
+.footer-brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
 }
 
 .footer-brand strong {

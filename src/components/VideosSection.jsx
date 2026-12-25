@@ -106,7 +106,7 @@ export function VideosSection({ onOpenVideo }) {
                 <div className="featured-info">
                   <div className="meta-line">
                     <span className="status-dot" aria-hidden="true" />
-                    <span>{destacado.categoria}</span>
+                    <span className="meta-cat">{destacado.categoria}</span>
                     <span className="sep" aria-hidden="true">/</span>
                     <span>{destacado.fecha}</span>
                   </div>
@@ -161,7 +161,7 @@ export function VideosSection({ onOpenVideo }) {
 
                     <div className="card-body">
                       <div className="meta-line">
-                        <span>{video.categoria}</span>
+                        <span className="meta-cat">{video.categoria}</span>
                         <span className="sep" aria-hidden="true">/</span>
                         <span>{video.fecha}</span>
                       </div>

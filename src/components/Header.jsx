@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { SITE_INFO } from '../config';
 
 const NAV_ITEMS = [
   { href: '#demos', label: 'Demos' },
@@ -32,29 +31,19 @@ export function Header({ theme, onToggleTheme }) {
       <div className="container header-inner">
         <a className="brand-mark" href="#inicio" onClick={() => setMenuOpen(false)}>
           <svg
-            width="28"
-            height="28"
-            viewBox="0 0 64 64"
+            width="30"
+            height="30"
+            viewBox="0 0 120 120"
             fill="none"
             aria-hidden="true"
             className="brand-icon"
           >
-            <rect width="64" height="64" rx="14" fill="currentColor" fillOpacity="0.08" />
-            <rect
-              className="brand-frame"
-              x="4"
-              y="4"
-              width="56"
-              height="56"
-              rx="11"
-              stroke="#38BDF8"
-              strokeOpacity="0.55"
-              strokeWidth="2.5"
-            />
-            <path d="M18 22H46M32 22V44" stroke="currentColor" strokeWidth="6" strokeLinecap="square" />
-            <circle className="brand-dot" cx="46" cy="42" r="5" fill="#2EE59D" />
+            <polygon points="14,28 28,14 60,14 46,28" fill="var(--accent)" />
+            <polygon points="14,35 36,35 36,49 14,49" fill="var(--signal)" />
+            <polygon points="42,42 70,14 106,14 106,28 76,28 56,48 56,92 42,106" fill="var(--accent)" />
+            <polygon points="63,51 79,35 106,35 92,49 85,49 77,57 77,92 63,106" fill="var(--signal)" />
           </svg>
-          <span>{SITE_INFO.nombre}</span>
+          <span className="brand-name">Grupo Tensor<span className="brand-ia">IA</span></span>
         </a>
 
         <nav className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Navegación principal">

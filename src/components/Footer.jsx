@@ -5,7 +5,22 @@ export function Footer({ reducedMotion = false, onToggleMotion }) {
     <footer className="site-footer">
       <div className="container footer-inner">
         <div className="footer-brand">
-          <strong>{SITE_INFO.nombre}</strong>
+          <div className="footer-brand-row">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 120 120"
+              fill="none"
+              aria-hidden="true"
+              className="brand-icon"
+            >
+              <polygon points="14,28 28,14 60,14 46,28" fill="var(--accent)" />
+              <polygon points="14,35 36,35 36,49 14,49" fill="var(--signal)" />
+              <polygon points="42,42 70,14 106,14 106,28 76,28 56,48 56,92 42,106" fill="var(--accent)" />
+              <polygon points="63,51 79,35 106,35 92,49 85,49 77,57 77,92 63,106" fill="var(--signal)" />
+            </svg>
+            <strong className="brand-name">Grupo Tensor<span className="brand-ia">IA</span></strong>
+          </div>
           <span>Laboratorio e ingeniería en inteligencia artificial</span>
         </div>
 

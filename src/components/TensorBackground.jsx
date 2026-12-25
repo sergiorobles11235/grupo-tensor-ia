@@ -166,12 +166,13 @@ void main() {
 
   float grad = smoothstep(-230.0, 220.0, p.x * 0.72 - p.y * 0.56 + sin(uTime * 0.65) * 34.0);
   float shimmer = pow(max(0.0, sin(p.x * 0.018 - p.y * 0.015 - p.z * 0.01 - uTime * 1.9)), 12.0);
-  float emeraldPulse = smoothstep(0.55, 0.98, grad) * 0.75 + shimmer * 0.60;
+  float sparkSeed = step(0.955, aSeed.x);
+  float orangePulse = clamp(sparkSeed * (0.68 + shimmer * 0.32) + shimmer * smoothstep(0.72, 0.99, grad) * 0.55, 0.0, 1.0);
 
-  // Paleta nocturna (cian óptico #38BDF8 -> esmeralda #2EE59D)
-  vec3 night = mix(vec3(0.16, 0.68, 0.96), vec3(0.18, 0.90, 0.62), clamp(emeraldPulse, 0.0, 1.0));
-  // Paleta clara (azul petróleo -> esmeralda oscuro de alto contraste sobre #F7F9FC)
-  vec3 dayCol = mix(vec3(0.02, 0.34, 0.56), vec3(0.02, 0.48, 0.35), clamp(emeraldPulse, 0.0, 1.0));
+  // Paleta nocturna NE-B1 (cian dominante #38BDF8 + destellos sutiles naranja eléctrico #F97316)
+  vec3 night = mix(vec3(0.16, 0.68, 0.96), vec3(0.98, 0.45, 0.09), orangePulse);
+  // Paleta clara NE-B1 (azul cian #0284C7 + destellos sutiles #EA580C sobre #F6F9FB)
+  vec3 dayCol = mix(vec3(0.01, 0.42, 0.68), vec3(0.92, 0.35, 0.05), orangePulse);
 
   vTint = mix(night, dayCol, uDay);
   vStar = step(0.988, aSeed.x);
@@ -307,7 +308,7 @@ export function TensorBackground({ theme = 'dark', paused = false, reducedMotion
       if (appliedDay !== isDay) {
         appliedDay = isDay;
         material.blending = isDay ? NormalBlending : AdditiveBlending;
-        wireMaterial.color.set(isDay ? '#0369a1' : '#38bdf8');
+        wireMaterial.color.set(isDay ? '#0284c7' : '#38bdf8');
         uniforms.uDay.value = isDay ? 1 : 0;
       }
 

@@ -11,9 +11,13 @@ import {
   Points,
   Scene,
   ShaderMaterial,
-  Vector3,
   WebGLRenderer,
 } from 'three';
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
 
 function makeRand(seedInit = 1337) {
   let state = seedInit >>> 0;
@@ -24,18 +28,14 @@ function makeRand(seedInit = 1337) {
 }
 
 /**
- * Construye una escena GPU con 3 estados morfológicos reales:
- *  - tensorPos: volumen tensorial 3D estructurado (retícula + halo + aristas)
- *  - layersPos: capas neuronales paralelas ondulantes
- *  - terrainPos: relieve 3D estilo nube de puntos aérea (Tlaquepaque)
+ * Construye el volumen tensorial 3D estructurado (retícula + filamentos + atmósfera + aristas)
+ * que acompaña de forma continua todo el recorrido de la página.
  */
 function buildTensorGeometry(count) {
   const rand = makeRand(202604);
-  const { sin, cos, sqrt, exp, abs } = Math;
+  const { sin, cos, sqrt } = Math;
 
   const tensorPos = new Float32Array(count * 3);
-  const layersPos = new Float32Array(count * 3);
-  const terrainPos = new Float32Array(count * 3);
   const seed = new Float32Array(count * 4);
 
   // Nodos principales de la retícula tensorial para aristas cristalinas
@@ -127,28 +127,6 @@ function buildTensorGeometry(count) {
     tensorPos[i * 3 + 1] = ty;
     tensorPos[i * 3 + 2] = tz;
 
-    // 2. Capas neuronales paralelas con pliegue armónico
-    const layer = Math.floor(rand() * 5);
-    const u = (rand() - 0.5) * 2;
-    const w = (rand() - 0.5) * 2;
-    const outline = abs(u) > 0.94 || abs(w) > 0.94;
-    const fold = sin(u * 6 + layer * 0.42) * cos(w * 5 - layer * 0.85);
-    layersPos[i * 3] = (layer - 2) * 86 + u * 52 + w * 34;
-    layersPos[i * 3 + 1] = w * 138 + (layer - 2) * 15;
-    layersPos[i * 3 + 2] = u * 150 + (outline ? 0 : fold * 16);
-
-    // 3. Relieve 3D tipo nube de puntos urbana/topográfica
-    const h = rand() * 2 - 1;
-    const k = rand() * 2 - 1;
-    const altitude =
-      sin(6 * h + cos(k * 4)) * 32 +
-      cos(5 * k + h) * 25 +
-      108 * exp(-4.8 * (h * h + k * k)) +
-      sin(18 * k + 8 * h) * 7;
-    terrainPos[i * 3] = h * 265;
-    terrainPos[i * 3 + 1] = altitude - k * 100 - 38;
-    terrainPos[i * 3 + 2] = k * 195;
-
     seed[i * 4] = rand();
     seed[i * 4 + 1] = strength;
     seed[i * 4 + 2] = rand();
@@ -157,8 +135,6 @@ function buildTensorGeometry(count) {
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(tensorPos, 3));
-  geometry.setAttribute('aLayers', new BufferAttribute(layersPos, 3));
-  geometry.setAttribute('aTerrain', new BufferAttribute(terrainPos, 3));
   geometry.setAttribute('aSeed', new BufferAttribute(seed, 4));
 
   const wires = new BufferGeometry();
@@ -168,10 +144,8 @@ function buildTensorGeometry(count) {
 }
 
 const VERTEX_SHADER = `
-attribute vec3 aLayers;
-attribute vec3 aTerrain;
 attribute vec4 aSeed;
-uniform vec3 uMorph;
+uniform float uScroll;
 uniform float uTime;
 uniform float uSize;
 uniform float uDay;
@@ -180,28 +154,19 @@ varying float vEnergy;
 varying float vStar;
 
 void main() {
-  // Mezcla progresiva: Tensor 3D -> Capas neuronales -> Relieve 3D
-  vec3 tWave = position + vec3(
-    sin(uTime * 0.48 + position.z * 0.014) * 4.2,
-    sin(uTime * 0.62 + position.x * 0.018 + position.z * 0.015) * 9.5,
-    cos(uTime * 0.42 + position.y * 0.016) * 4.2
+  // Ondulación armónica viva del volumen tensorial
+  vec3 p = position + vec3(
+    sin(uTime * 0.72 + position.z * 0.015) * 6.2,
+    sin(uTime * 0.90 + position.x * 0.019 + position.z * 0.016) * 12.5,
+    cos(uTime * 0.65 + position.y * 0.017) * 6.2
   );
-  vec3 lWave = aLayers + vec3(0.0, sin(uTime * 0.72 + aLayers.x * 0.018) * 10.0, 0.0);
-  vec3 rWave = aTerrain + vec3(0.0, sin(aTerrain.x * 0.02 + uTime * 0.85 + aTerrain.z * 0.016) * 12.0, 0.0);
-
-  vec3 p = tWave * uMorph.x + lWave * uMorph.y + rWave * uMorph.z;
-
-  // Dispersión orgánica sutil durante transiciones entre estados
-  float trans = uMorph.x * uMorph.y + uMorph.y * uMorph.z;
-  vec3 drift = vec3(sin(aSeed.x * 415.0), cos(aSeed.y * 372.0), sin(aSeed.w * 290.0));
-  p += drift * 38.0 * trans;
 
   vec4 eye = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * eye;
 
-  float grad = smoothstep(-230.0, 220.0, p.x * 0.72 - p.y * 0.56 + sin(uTime * 0.5) * 28.0);
-  float shimmer = pow(max(0.0, sin(p.x * 0.018 - p.y * 0.015 - p.z * 0.01 - uTime * 1.45)), 14.0);
-  float emeraldPulse = smoothstep(0.55, 0.98, grad) * 0.75 + shimmer * 0.55;
+  float grad = smoothstep(-230.0, 220.0, p.x * 0.72 - p.y * 0.56 + sin(uTime * 0.65) * 34.0);
+  float shimmer = pow(max(0.0, sin(p.x * 0.018 - p.y * 0.015 - p.z * 0.01 - uTime * 1.9)), 12.0);
+  float emeraldPulse = smoothstep(0.55, 0.98, grad) * 0.75 + shimmer * 0.60;
 
   // Paleta nocturna (cian óptico #38BDF8 -> esmeralda #2EE59D)
   vec3 night = mix(vec3(0.16, 0.68, 0.96), vec3(0.18, 0.90, 0.62), clamp(emeraldPulse, 0.0, 1.0));
@@ -212,10 +177,11 @@ void main() {
   vStar = step(0.988, aSeed.x);
 
   float depthFade = smoothstep(-260.0, 210.0, p.z);
-  float baseAlpha = mix(0.22 + 0.62 * aSeed.y, 0.14 + 0.42 * aSeed.y, uMorph.y + uMorph.z);
-  float scrollDim = mix(1.0, 0.46, clamp(uMorph.y * 0.85 + uMorph.z * 0.95, 0.0, 1.0));
+  float baseAlpha = 0.24 + 0.62 * aSeed.y;
+  // Atenuación suave al bajar del hero para mantener legibilidad sin perder presencia
+  float scrollDim = mix(1.0, 0.62, smoothstep(0.05, 0.55, uScroll));
 
-  vEnergy = (1.0 + uDay * 0.45) * baseAlpha * scrollDim * (0.48 + depthFade * 0.52) * (0.85 + 0.48 * shimmer);
+  vEnergy = (1.0 + uDay * 0.45) * baseAlpha * scrollDim * (0.48 + depthFade * 0.52) * (0.85 + 0.52 * shimmer);
   gl_PointSize = clamp(uSize * (1.05 + 1.35 * aSeed.z + vStar * 5.6) * 980.0 / max(120.0, -eye.z), 1.2, 11.0);
 }
 `;
@@ -272,7 +238,7 @@ export function TensorBackground({ theme = 'dark', paused = false, reducedMotion
     const { geometry, wires } = buildTensorGeometry(compact ? 16000 : 36000);
 
     const uniforms = {
-      uMorph: { value: new Vector3(1, 0, 0) },
+      uScroll: { value: 0 },
       uTime: { value: 0 },
       uSize: { value: 1 },
       uDay: { value: stateRef.current.theme === 'light' ? 1 : 0 },
@@ -351,32 +317,28 @@ export function TensorBackground({ theme = 'dark', paused = false, reducedMotion
 
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const targetScroll = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-      smoothScroll += (targetScroll - smoothScroll) * (curReduced ? 1 : 0.08);
-      pointerX += (pointerTx - pointerX) * (curReduced ? 1 : 0.06);
-      pointerY += (pointerTy - pointerY) * (curReduced ? 1 : 0.06);
+      smoothScroll += (targetScroll - smoothScroll) * (curReduced ? 1 : 0.12);
+      pointerX += (pointerTx - pointerX) * (curReduced ? 1 : 0.12);
+      pointerY += (pointerTy - pointerY) * (curReduced ? 1 : 0.12);
 
-      // Pesos normalizados para morfosis suave: Tensor (0..0.38) -> Capas (0.38..0.72) -> Relieve (0.72..1.0)
-      const wLayers = Math.max(0, Math.min(1, (smoothScroll - 0.12) / 0.34)) *
-        (1 - Math.max(0, Math.min(1, (smoothScroll - 0.52) / 0.30)));
-      const wTerrain = Math.max(0, Math.min(1, (smoothScroll - 0.52) / 0.32));
-      const wTensor = Math.max(0, 1 - wLayers - wTerrain);
-      const sum = Math.max(0.0001, wTensor + wLayers + wTerrain);
-
-      uniforms.uMorph.value.set(wTensor / sum, wLayers / sum, wTerrain / sum);
+      uniforms.uScroll.value = smoothScroll;
       uniforms.uTime.value = elapsed;
 
       const wireBase = isDay ? 0.22 : 0.17;
-      wireMaterial.opacity = wireBase * (wTensor / sum) ** 1.4;
+      wireMaterial.opacity = wireBase * (1 - 0.35 * smoothstep(0.05, 0.65, smoothScroll));
 
+      group.position.set(pointerX * 26, -pointerY * 18, 0);
       group.rotation.set(
-        0.24 + pointerY * 0.09 + Math.sin(elapsed * 0.24) * 0.06 - (wTerrain / sum) * 0.18,
-        -0.54 + pointerX * 0.14 + Math.sin(elapsed * 0.18) * 0.14 + (wLayers / sum) * 0.32,
-        Math.sin(elapsed * 0.16) * 0.03
+        0.24 + pointerY * 0.24 + Math.sin(elapsed * 0.32) * 0.08 + smoothScroll * 0.18,
+        -0.54 + pointerX * 0.34 + Math.sin(elapsed * 0.24) * 0.16 + smoothScroll * 0.65,
+        Math.sin(elapsed * 0.2) * 0.04 + pointerX * -0.05
       );
 
-      // En desktop desplaza el volumen a la derecha en el Hero y lo centra suavemente al bajar
+      // En desktop desplaza el volumen a la derecha en el Hero y acompaña el recorrido suavemente
       const isNarrow = width < 820;
-      const focusX = isNarrow ? 0.5 : 0.71 - Math.min(0.21, smoothScroll * 0.34);
+      const focusX = isNarrow
+        ? 0.5
+        : 0.71 - Math.min(0.21, smoothScroll * 0.3) + Math.sin(smoothScroll * Math.PI * 2) * 0.04;
       const focusY = isNarrow ? 0.44 : 0.47;
       const span = isNarrow ? Math.min(width, height) * 0.86 : Math.min(width, height) * 0.88;
       const focal = height / (2 * Math.tan((Math.PI * camera.fov) / 360));

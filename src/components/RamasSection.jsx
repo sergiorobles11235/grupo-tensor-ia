@@ -41,7 +41,7 @@ export function RamasSection() {
   const compassAngle = COMPASS_ANGLES[servicioCat] ?? 20;
 
   return (
-    <section className="section section-alt" id="ramas" aria-labelledby="ramas-title">
+    <section className="section" id="ramas" aria-labelledby="ramas-title">
       <div className="container">
         <div className="section-head" data-reveal>
           <div>

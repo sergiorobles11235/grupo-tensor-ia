@@ -908,6 +908,133 @@ main,
   background: var(--signal);
 }
 
+/* Situaciones cotidianas */
+.sit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.sit-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+.sit-card:hover {
+  border-color: var(--border-strong);
+}
+
+.sit-cita {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 26px 26px 20px;
+  display: grid;
+  gap: 10px;
+  cursor: default;
+}
+
+.sit-cita-body {
+  display: grid;
+  gap: 10px;
+}
+
+.sit-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.sit-cita h3 {
+  font-size: 1.14rem;
+  line-height: 1.32;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.sit-toggle {
+  display: none;
+  position: relative;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border-radius: 50%;
+  place-items: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.sit-toggle::before,
+.sit-toggle::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.sit-toggle::after {
+  transform: rotate(90deg);
+}
+
+.sit-card.is-open .sit-toggle::after {
+  transform: rotate(90deg) scaleX(0);
+  opacity: 0;
+}
+
+.sit-resp {
+  margin-top: auto;
+  padding: 18px 26px 24px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, var(--accent) 12%);
+  display: grid;
+  gap: 6px;
+}
+
+.sit-kicker {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.sit-resp p {
+  font-size: 0.94rem;
+  line-height: 1.56;
+  color: var(--ink-muted);
+}
+
+.sit-remate {
+  margin-top: 28px;
+  padding: 22px 26px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.sit-remate p {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 58ch;
+}
+
 /* Ramas (Laboratorio + Consultoría) */
 .ramas-split {
   display: grid;
@@ -1233,6 +1360,55 @@ main,
   }
 }
 
+/* Compromisos técnicos */
+.comp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.comp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 30px 26px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color 0.2s ease;
+}
+
+.comp-card:hover {
+  border-color: var(--border-strong);
+}
+
+.comp-card-accent {
+  background: color-mix(in srgb, var(--surface) 88%, var(--accent) 12%);
+  border-color: var(--border-strong);
+}
+
+.comp-num {
+  font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.comp-card h3 {
+  font-size: 1.2rem;
+  line-height: 1.24;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.comp-card p {
+  font-size: 0.94rem;
+  line-height: 1.56;
+  color: var(--ink-muted);
+}
+
 /* Contact */
 .contact-split {
   display: grid;
@@ -1432,6 +1608,8 @@ main,
     gap: 20px;
   }
 
+  .sit-grid,
+  .comp-grid,
   .videos-grid,
   .proof-grid {
     grid-template-columns: 1fr;
@@ -1496,6 +1674,47 @@ main,
 
   .play-label {
     display: none;
+  }
+
+  .sit-grid {
+    gap: 14px;
+  }
+
+  .sit-cita {
+    cursor: pointer;
+    grid-template-columns: minmax(0, 1fr) 22px;
+    align-items: start;
+    gap: 14px;
+    padding: 20px 18px;
+  }
+
+  .sit-cita h3 {
+    font-size: 1.04rem;
+  }
+
+  .sit-toggle {
+    display: grid;
+  }
+
+  .sit-resp {
+    display: none;
+    padding: 16px 18px 20px;
+  }
+
+  .sit-card.is-open .sit-resp {
+    display: grid;
+  }
+
+  .sit-remate {
+    padding: 20px 18px;
+  }
+
+  .sit-remate .btn {
+    width: 100%;
+  }
+
+  .comp-card {
+    padding: 24px 20px;
   }
 
   .team-grid {

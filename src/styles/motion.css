@@ -612,6 +612,8 @@
     animation: gt-sigla-gira 24s linear infinite;
   }
 
+  html.js:not(.sin-movimiento) .sit-grid[data-reveal] .sit-card,
+  html.js:not(.sin-movimiento) .comp-grid[data-reveal] .comp-card,
   html.js:not(.sin-movimiento) .team-grid[data-reveal] .team-item,
   html.js:not(.sin-movimiento) .contact-split[data-reveal] .branch-btn {
     opacity: 0;
@@ -620,6 +622,8 @@
     transition-delay: calc(min(var(--i, 0), 3) * 65ms + 80ms);
   }
 
+  html.js:not(.sin-movimiento) .sit-grid.is-in .sit-card,
+  html.js:not(.sin-movimiento) .comp-grid.is-in .comp-card,
   html.js:not(.sin-movimiento) .team-grid.is-in .team-item,
   html.js:not(.sin-movimiento) .contact-split.is-in .branch-btn {
     opacity: 1;

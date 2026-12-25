@@ -1,8 +1,10 @@
 export const RAIL_CHAPTERS = [
   { id: 'inicio', label: 'Inicio' },
   { id: 'demos', label: 'Demos' },
+  { id: 'situaciones', label: 'Situaciones' },
   { id: 'ramas', label: 'Qué hacemos' },
   { id: 'equipo', label: 'Equipo' },
+  { id: 'compromisos', label: 'Compromisos' },
   { id: 'contacto', label: 'Contacto' },
 ];
 

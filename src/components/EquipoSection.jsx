@@ -53,7 +53,7 @@ export function EquipoSection() {
   };
 
   return (
-    <section className="section" id="equipo" aria-labelledby="equipo-title">
+    <section className="section section-alt" id="equipo" aria-labelledby="equipo-title">
       <div className="container">
         <div className="section-head" data-reveal>
           <div>

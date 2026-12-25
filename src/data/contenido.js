@@ -93,6 +93,56 @@ export const TEAM_MEMBERS = [
   },
 ];
 
+export const SITUATIONS = [
+  {
+    id: 'donde-empezar',
+    numero: '01',
+    cita: 'Todos hablan de IA, pero no sabemos dónde aporta valor real ni por dónde empezar',
+    respuesta:
+      'Partimos de tus procesos y datos reales. Priorizamos qué conviene automatizar hoy, qué puede esperar y qué es mejor resolver sin IA.',
+  },
+  {
+    id: 'seguridad-datos',
+    numero: '02',
+    cita: 'Nuestro equipo ya usa herramientas de IA y nos preocupa la seguridad de los datos',
+    respuesta:
+      'Definimos qué información puede salir, qué debe quedarse en tu infraestructura y diseñamos pipelines con permisos, auditoría y control de costos.',
+  },
+  {
+    id: 'nadie-la-usa',
+    numero: '03',
+    cita: 'Ya probamos un prototipo o herramienta de IA y en la práctica nadie la usa',
+    respuesta:
+      'Revisamos la brecha entre la demo y el trabajo diario. Ajustamos la integración con tus sistemas actuales y medimos precisión en casos reales.',
+  },
+  {
+    id: 'conocimiento-clave',
+    numero: '04',
+    cita: 'Procesos clave dependen del criterio de dos o tres personas y no escalan',
+    respuesta:
+      'Convertimos ese conocimiento operativo en flujos documentados y verificables para que los sistemas asistan al equipo sin reemplazar su criterio.',
+  },
+];
+
+export const COMMITMENTS = [
+  {
+    numero: '01',
+    titulo: 'Te diremos cuando la IA no sea la respuesta',
+    desc: 'Solo proponemos modelos o agentes donde generen impacto medible. Si un proceso se resuelve mejor con software clásico o ajustes operativos, lo decimos desde el diagnóstico.',
+  },
+  {
+    numero: '02',
+    titulo: 'Control total de tus datos y de lo que construimos',
+    desc: 'Acordamos qué datos se usan, dónde se procesan y bajo qué límites. Todo el código, la documentación y las pruebas quedan en tus manos, sin dependencias opacas ni ataduras a un solo proveedor.',
+  },
+  {
+    numero: '03',
+    titulo: 'Acompañamiento real a tu equipo',
+    desc: 'Quienes operan el proceso participan desde el diseño y aprenden a evaluar y operar el sistema en producción. Las decisiones críticas siempre permanecen en manos de tu equipo.',
+    destacado: true,
+  },
+];
+
 export const CONTACT_BRANCHES = [
   {
     id: 'consultoria',

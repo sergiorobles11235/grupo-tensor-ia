@@ -7,8 +7,10 @@ import { HeroSection } from './components/HeroSection';
 import { ProofStrip } from './components/ProofStrip';
 import { VideosSection } from './components/VideosSection';
 import { VideoModal } from './components/VideoModal';
+import { SituacionesSection } from './components/SituacionesSection';
 import { RamasSection } from './components/RamasSection';
 import { EquipoSection } from './components/EquipoSection';
+import { CompromisosSection } from './components/CompromisosSection';
 import { ContactoSection } from './components/ContactoSection';
 import { Footer } from './components/Footer';
 import { ScrollProgressRail, RAIL_CHAPTERS } from './components/ScrollProgressRail';
@@ -220,8 +222,10 @@ export default function App() {
         />
         <ProofStrip />
         <VideosSection onOpenVideo={setSelectedVideo} />
+        <SituacionesSection />
         <RamasSection />
         <EquipoSection />
+        <CompromisosSection />
         <ContactoSection
           branchId={contactBranch}
           onBranchChange={setContactBranch}

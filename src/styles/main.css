@@ -996,35 +996,231 @@ main,
 .team-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px;
+  gap: 24px;
+  perspective: 1800px;
 }
 
 .team-item {
-  padding-top: 22px;
-  border-top: 2px solid var(--border-strong);
+  min-width: 0;
 }
 
-.team-item:hover {
-  border-top-color: var(--accent);
+.team-card {
+  position: relative;
+  display: grid;
+  min-height: 320px;
+  border-radius: 16px;
+  cursor: pointer;
+  outline: none;
 }
 
-.team-item h3 {
-  font-size: 1.32rem;
+.team-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.team-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 30px 26px;
+  display: flex;
+  flex-direction: column;
+  transition:
+    transform 0.58s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 0.2s ease,
+    box-shadow 0.25s ease;
+}
+
+.team-front {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.team-sigla {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
   color: var(--ink);
+  border: 1.5px solid var(--border-strong);
+  background: color-mix(in srgb, var(--bg-alt) 70%, var(--surface));
+}
+
+.team-sigla::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: none;
+}
+
+.team-sigla img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.team-front-text {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+
+.team-front h3 {
+  font-size: 1.28rem;
+  color: var(--ink);
+  text-wrap: balance;
 }
 
 .team-role {
-  margin-top: 6px;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 600;
   color: var(--accent);
 }
 
 .team-focus {
-  margin-top: 10px;
-  font-size: 0.95rem;
+  margin-top: 2px;
+  font-size: 0.93rem;
   color: var(--ink-muted);
-  max-width: 34ch;
+  max-width: 30ch;
+}
+
+.team-hint {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+  transition: color 0.18s ease, transform 0.2s ease;
+}
+
+.team-hint::before,
+.team-hint::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.team-hint::after {
+  transform: rotate(90deg);
+}
+
+.team-card.is-flipped .team-hint::after {
+  transform: rotate(90deg) scaleX(0);
+  opacity: 0;
+}
+
+.team-back {
+  transform: rotateY(180deg);
+  justify-content: space-between;
+  align-items: flex-start;
+  text-align: left;
+  gap: 16px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--accent) 12%);
+  border-color: var(--border-strong);
+}
+
+.team-back-head {
+  display: grid;
+  gap: 4px;
+}
+
+.team-back-name {
+  font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.team-bio {
+  font-size: 0.96rem;
+  line-height: 1.58;
+  color: var(--ink-muted);
+}
+
+.team-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+
+.team-links a {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--accent);
+}
+
+.team-links a:hover {
+  color: var(--accent);
+}
+
+.team-tag {
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+@media (min-width: 721px) {
+  .team-card.is-flipped .team-front,
+  .team-card:focus-within .team-front {
+    transform: rotateY(-180deg);
+  }
+
+  .team-card.is-flipped .team-back,
+  .team-card:focus-within .team-back {
+    transform: rotateY(0);
+  }
+
+  @media (hover: hover) {
+    .team-hint {
+      opacity: 0.48;
+    }
+
+    .team-card:hover .team-hint {
+      opacity: 0.9;
+      color: var(--accent);
+    }
+
+    .team-card:hover .team-front {
+      transform: rotateY(-180deg);
+      border-color: var(--border-strong);
+    }
+
+    .team-card:hover .team-back {
+      transform: rotateY(0);
+      box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.32);
+    }
+  }
 }
 
 /* Contact */
@@ -1221,7 +1417,11 @@ main,
     gap: 40px;
   }
 
-  .team-grid,
+  .team-grid {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px;
+  }
+
   .videos-grid,
   .proof-grid {
     grid-template-columns: 1fr;
@@ -1285,6 +1485,90 @@ main,
   }
 
   .play-label {
+    display: none;
+  }
+
+  .team-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    perspective: none;
+  }
+
+  .team-card {
+    display: block;
+    min-height: 0;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .team-card.is-flipped {
+    border-color: var(--border-strong);
+  }
+
+  .team-face {
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+    transform: none !important;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 20px 18px;
+  }
+
+  .team-front {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 24px;
+    gap: 14px;
+    align-items: center;
+    text-align: left;
+  }
+
+  .team-sigla {
+    width: 52px;
+    height: 52px;
+    font-size: 1rem;
+  }
+
+  .team-sigla::after {
+    inset: -5px;
+  }
+
+  .team-front-text {
+    justify-items: start;
+    gap: 3px;
+  }
+
+  .team-front h3 {
+    font-size: 1.12rem;
+  }
+
+  .team-focus {
+    font-size: 0.88rem;
+  }
+
+  .team-hint {
+    position: relative;
+    top: auto;
+    right: auto;
+    opacity: 0.9;
+    color: var(--accent);
+  }
+
+  .team-back {
+    display: none;
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 88%, var(--accent) 12%);
+    padding-top: 18px;
+    padding-bottom: 20px;
+    gap: 12px;
+  }
+
+  .team-card.is-flipped .team-back {
+    display: flex;
+  }
+
+  .team-back-head {
     display: none;
   }
 }

@@ -483,6 +483,12 @@
   }
 }
 
+@keyframes gt-sigla-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* ==========================================================================
    COREOGRAFÍA COMPLETA (sólo cuando el usuario permite movimiento)
    ========================================================================== */
@@ -602,6 +608,10 @@
   }
 
   /* 4. Cascada acotada para equipo y ramas (<= 240 ms) */
+  html.js:not(.sin-movimiento) .team-sigla::after {
+    animation: gt-sigla-gira 24s linear infinite;
+  }
+
   html.js:not(.sin-movimiento) .team-grid[data-reveal] .team-item,
   html.js:not(.sin-movimiento) .contact-split[data-reveal] .branch-btn {
     opacity: 0;
@@ -676,6 +686,56 @@ html.sin-movimiento .form-success {
   animation: none !important;
 }
 
+html.sin-movimiento .team-sigla::after {
+  animation: none !important;
+}
+
+html.sin-movimiento .team-face {
+  transition: none !important;
+}
+
+@media (min-width: 721px) {
+  html.sin-movimiento .team-face {
+    transform: none !important;
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+  }
+
+  html.sin-movimiento .team-back {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  html.sin-movimiento .team-card.is-flipped .team-front,
+  html.sin-movimiento .team-card:focus-within .team-front {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  html.sin-movimiento .team-card.is-flipped .team-back,
+  html.sin-movimiento .team-card:focus-within .team-back {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) {
+    html.sin-movimiento .team-card:hover .team-front {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    html.sin-movimiento .team-card:hover .team-back {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .filtros-capa-activa {
     display: none !important;
@@ -690,5 +750,55 @@ html.sin-movimiento .form-success {
   .modal-panel,
   .form-success {
     animation: none !important;
+  }
+
+  .team-sigla::after {
+    animation: none !important;
+  }
+
+  .team-face {
+    transition: none !important;
+  }
+
+  @media (min-width: 721px) {
+    .team-face {
+      transform: none !important;
+      backface-visibility: visible;
+      -webkit-backface-visibility: visible;
+    }
+
+    .team-back {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .team-card.is-flipped .team-front,
+    .team-card:focus-within .team-front {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .team-card.is-flipped .team-back,
+    .team-card:focus-within .team-back {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    @media (hover: hover) {
+      .team-card:hover .team-front {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .team-card:hover .team-back {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+      }
+    }
   }
 }

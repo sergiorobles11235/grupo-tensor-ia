@@ -63,18 +63,33 @@ export const DELIVERY_MODES = [
 export const TEAM_MEMBERS = [
   {
     nombre: 'Erick Campa Velázquez',
+    siglas: 'EC',
     rol: 'Cofundador',
     enfoque: 'Ingeniería de sistemas e investigación aplicada.',
+    bio: 'Enfocado en ingeniería de sistemas e investigación aplicada, convirtiendo prototipos técnicos en soluciones verificables.',
+    etiqueta: 'Sistemas e I+D',
+    foto: null,
+    enlaces: [],
   },
   {
     nombre: 'Sergio Bernardo Robles Delgado',
+    siglas: 'SR',
     rol: 'Cofundador',
     enfoque: 'Visión por computadora, percepción 3D y despliegue.',
+    bio: 'Trabaja en visión por computadora, percepción 3D y despliegue de modelos en escenarios reales.',
+    etiqueta: 'Visión 3D y despliegue',
+    foto: null,
+    enlaces: [],
   },
   {
     nombre: 'Miguel Salvador Soriano García',
+    siglas: 'MS',
     rol: 'Cofundador',
     enfoque: 'Arquitectura de software e integración en producción.',
+    bio: 'Enfocado en arquitectura de software e integración en producción para construir sistemas confiables y mantenibles.',
+    etiqueta: 'Arquitectura y producción',
+    foto: null,
+    enlaces: [],
   },
 ];
 

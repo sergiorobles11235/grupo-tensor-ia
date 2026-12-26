@@ -285,23 +285,16 @@ export function LandingHero() {
 
     let cancelled = false;
     let resizeObserver = null;
+    let intersectionObserver = null;
 
     const startDeferredScene = async () => {
       try {
-        const [{ createTlaquepaqueDescent }, binRes, metaRes] = await Promise.all([
+        const [{ createTlaquepaqueDescent }, { loadTlaquepaqueAssets }] = await Promise.all([
           import('../scene/TlaquepaqueDescent.js'),
-          fetch('./data/tlaquepaque-cloud.bin'),
-          fetch('./data/tlaquepaque-meta.json'),
+          import('../scene/sharedRenderer.js'),
         ]);
 
-        if (!binRes.ok || !metaRes.ok) {
-          throw new Error('No se pudo cargar la nube de puntos.');
-        }
-
-        const [buffer, meta] = await Promise.all([
-          binRes.arrayBuffer(),
-          metaRes.json(),
-        ]);
+        const { buffer, meta } = await loadTlaquepaqueAssets();
 
         if (cancelled || !canvasHostRef.current) return;
 
@@ -332,6 +325,18 @@ export function LandingHero() {
           resizeObserver = new ResizeObserver(() => controllerRef.current?.resize());
           resizeObserver.observe(canvasHostRef.current);
         }
+
+        if (typeof IntersectionObserver !== 'undefined' && runwayRef.current) {
+          intersectionObserver = new IntersectionObserver(
+            (entries) => {
+              if (entries[0]?.isIntersecting) {
+                controllerRef.current?.activate();
+              }
+            },
+            { rootMargin: '200px 0px' }
+          );
+          intersectionObserver.observe(runwayRef.current);
+        }
       } catch {
         if (!cancelled) {
           setStaticMode(true);
@@ -351,6 +356,9 @@ export function LandingHero() {
       }
       if (resizeObserver) {
         resizeObserver.disconnect();
+      }
+      if (intersectionObserver) {
+        intersectionObserver.disconnect();
       }
     };
   }, [staticMode]);

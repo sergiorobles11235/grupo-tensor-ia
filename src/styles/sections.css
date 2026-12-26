@@ -570,7 +570,6 @@
   height: 100%;
   object-fit: cover;
   object-position: center 20%;
-  filter: grayscale(100%) contrast(1.06);
   will-change: transform;
 }
 
@@ -637,7 +636,7 @@
 }
 
 /* =========================================================
-   CONTACTO: Cierre oscuro #07090B con aterrizaje organico de dron SVG
+   CONTACTO: Cierre oscuro #07090B con dron 3D sobre la nube real
    ========================================================= */
 .contact-columns {
   display: grid;
@@ -647,34 +646,63 @@
   align-items: start;
 }
 
-.contact-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px 24px;
-}
-
-.contact-landing-pad {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
+.contact-drone-stage {
+  position: relative;
+  margin-top: 28px;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background-color: var(--bg-scene);
+  border: 1px solid var(--rule-dark);
   pointer-events: none;
-  user-select: none;
 }
 
-.contact-drone-svg {
-  width: 84px;
-  height: 84px;
-  flex-shrink: 0;
-  overflow: visible;
+.contact-drone-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.72;
+  transition: opacity 0.25s ease;
 }
 
-.contact-safe-status {
+.contact-drone-fallback.is-hidden {
+  opacity: 0;
+}
+
+.contact-drone-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.contact-drone-canvas canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.contact-safe-badge {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 2;
+  padding: 8px 12px;
+  background-color: rgba(7, 9, 11, 0.86);
+  border-left: 3px solid var(--safe-green);
+  color: var(--safe-green);
   font-size: var(--fs-1);
   font-weight: 600;
-  color: var(--safe-green);
-  max-width: 18ch;
-  line-height: 1.3;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.contact-safe-badge.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .contact-options {
@@ -950,11 +978,6 @@
     gap: 40px;
   }
 
-  .contact-drone-svg {
-    width: 72px;
-    height: 72px;
-  }
-
   .btn-submit {
     width: 100%;
   }
@@ -965,7 +988,9 @@
   .lift-card::after,
   .portrait-zoom-wrap,
   .work-tab,
-  .work-tab::after {
+  .work-tab::after,
+  .contact-drone-fallback,
+  .contact-safe-badge {
     transition: none;
   }
 

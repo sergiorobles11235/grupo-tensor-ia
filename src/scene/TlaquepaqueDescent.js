@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import {
+  activateSharedSlot,
+  isSharedSlotActive,
+  registerSharedSlot,
+  unregisterSharedSlot,
+} from './sharedRenderer';
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value));
@@ -21,32 +27,22 @@ export function createTlaquepaqueDescent({
   onContextLost,
   onDetectionsFrame,
 }) {
-  const renderer = new THREE.WebGLRenderer({
-    antialias: !isMobile,
-    alpha: false,
-    powerPreference: 'high-performance',
-  });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
-  renderer.setClearColor(0x07090b, 1);
-
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
-  renderer.setSize(width, height, false);
-  container.appendChild(renderer.domElement);
-
-  const handleContextLost = (event) => {
-    event.preventDefault();
-    if (typeof onContextLost === 'function') {
-      onContextLost();
-    }
-  };
-  renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07090b);
   scene.fog = new THREE.FogExp2(0x07090b, 0.0046);
 
   const camera = new THREE.PerspectiveCamera(42, width / height, 0.2, 320);
+
+  const uniforms = {
+    uWgpf: { value: 0.0 },
+    uBaseSize: { value: isMobile ? 210.0 : 250.0 },
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2) },
+  };
+
+  let renderer = null;
 
   // Decodifica la nube real de Tlaquepaque (solo color real y suelo/obstáculos; sin elevación)
   const totalPoints = meta.puntos;
@@ -128,12 +124,6 @@ export function createTlaquepaqueDescent({
   geometry.setAttribute('aColRgb', new THREE.BufferAttribute(colRgb, 3));
   geometry.setAttribute('aColGpf', new THREE.BufferAttribute(colGpf, 3));
   geometry.setAttribute('aBoost', new THREE.BufferAttribute(sizeBoost, 1));
-
-  const uniforms = {
-    uWgpf: { value: 0.0 },
-    uBaseSize: { value: isMobile ? 210.0 : 250.0 },
-    uPixelRatio: { value: renderer.getPixelRatio() },
-  };
 
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -334,6 +324,7 @@ export function createTlaquepaqueDescent({
   }
 
   function pickSurfaceLimited(clientX, clientY) {
+    if (!renderer || !isSharedSlotActive('hero')) return;
     const rect = renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
@@ -603,13 +594,14 @@ export function createTlaquepaqueDescent({
       reticleGroup.position.copy(reticleCurrent);
     }
 
+    if (!renderer || !isSharedSlotActive('hero')) return;
     renderer.render(scene, camera);
     emitDetections(p);
   }
 
   function step() {
     rafId = 0;
-    if (disposed) return;
+    if (disposed || !isSharedSlotActive('hero')) return;
 
     const deltaP = targetProgress - currentProgress;
     let keepGoing = false;
@@ -638,9 +630,16 @@ export function createTlaquepaqueDescent({
   }
 
   function scheduleFrame() {
-    if (!rafId && !disposed) {
+    if (!rafId && !disposed && isSharedSlotActive('hero')) {
       rafId = requestAnimationFrame(step);
     }
+  }
+
+  function activate() {
+    if (disposed) return;
+    activateSharedSlot('hero');
+    renderForProgress(currentProgress);
+    scheduleFrame();
   }
 
   function setProgress(next) {
@@ -659,18 +658,25 @@ export function createTlaquepaqueDescent({
   }
 
   function resize() {
-    if (disposed) return;
-    const w = container.clientWidth || window.innerWidth;
-    const h = container.clientHeight || window.innerHeight;
-    if (w <= 0 || h <= 0) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w < 768 ? 1.5 : 2));
-    uniforms.uPixelRatio.value = renderer.getPixelRatio();
-    renderer.setSize(w, h, false);
+    if (disposed || !isSharedSlotActive('hero')) return;
+    activateSharedSlot('hero');
     renderForProgress(currentProgress);
   }
 
+  renderer = registerSharedSlot({
+    id: 'hero',
+    container,
+    isMobile,
+    onResize: (w, h, dpr) => {
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+      uniforms.uPixelRatio.value = dpr;
+      renderForProgress(currentProgress);
+    },
+    onContextLost,
+  });
+
+  activateSharedSlot('hero');
   renderForProgress(0);
   if (typeof onReady === 'function') {
     onReady();
@@ -698,14 +704,11 @@ export function createTlaquepaqueDescent({
     reticleFillMat.dispose();
     reticleCenterGeom.dispose();
     reticleCenterMat.dispose();
-    renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
-    renderer.dispose();
-    if (renderer.domElement.parentNode === container) {
-      container.removeChild(renderer.domElement);
-    }
+    unregisterSharedSlot('hero');
   }
 
   return {
+    activate,
     setProgress,
     setPointer,
     clearPointer,

@@ -42,7 +42,7 @@ export function TrabajoSection() {
 
           gsap.fromTo(
             '.band-title',
-            desktop ? { x: 120, y: 0 } : { x: 0, y: 60 },
+            desktop ? { x: 120, y: 0 } : { x: 0, y: -44 },
             {
               x: 0,
               y: 0,

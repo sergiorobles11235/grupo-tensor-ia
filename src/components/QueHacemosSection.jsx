@@ -23,10 +23,10 @@ export function QueHacemosSection({ onSelectContactBranch }) {
         (context) => {
           const { desktop } = context.conditions;
 
-          // Titulo desplazandose ~120 px en escritorio (60 px vertical en movil) con scrub
+          // Titulo desplazandose ~120 px en escritorio (-44 px desde arriba en movil, sin encimar el parrafo)
           gsap.fromTo(
             '.band-title',
-            desktop ? { x: 120, y: 0 } : { x: 0, y: 60 },
+            desktop ? { x: 120, y: 0 } : { x: 0, y: -44 },
             {
               x: 0,
               y: 0,

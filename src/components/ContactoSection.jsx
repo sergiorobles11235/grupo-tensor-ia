@@ -1,12 +1,25 @@
-import { useRef, useState } from 'react';
-import { gsap, useGSAP } from '../lib/gsapSetup';
+import { useEffect, useRef, useState } from 'react';
+import { gsap, ScrollTrigger, useGSAP } from '../lib/gsapSetup';
 import { WEB3FORMS_ACCESS_KEY } from '../config';
 import { OPCIONES_CONTACTO } from '../data/contenido';
 import { useTouchHighlight } from '../hooks/useTouchHighlight';
 
+function supportsWebGL() {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
 export function ContactoSection({ branchId, onBranchChange }) {
   const sectionRef = useRef(null);
-  const hasLandedRef = useRef(false);
+  const canvasHostRef = useRef(null);
+  const controllerRef = useRef(null);
+  const progressRef = useRef(0);
+
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [organizacion, setOrganizacion] = useState('');
@@ -15,23 +28,132 @@ export function ContactoSection({ branchId, onBranchChange }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(null);
+  const [sceneReady, setSceneReady] = useState(false);
+  const [touchedDown, setTouchedDown] = useState(false);
+
+  const [staticMode, setStaticMode] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return reduced || !supportsWebGL();
+  });
+
   const { getTouchProps, isTouched } = useTouchHighlight();
 
   const activeOption =
     OPCIONES_CONTACTO.find((opt) => opt.id === branchId) || OPCIONES_CONTACTO[0];
 
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncPreference = () => {
+      if (mq.matches || !supportsWebGL()) {
+        setStaticMode(true);
+        setSceneReady(false);
+        setTouchedDown(true);
+      } else {
+        setStaticMode(false);
+      }
+    };
+    syncPreference();
+    mq.addEventListener('change', syncPreference);
+    return () => mq.removeEventListener('change', syncPreference);
+  }, []);
+
+  // Carga diferida del dron 3D reutilizando el renderizador WebGL compartido
+  useEffect(() => {
+    if (staticMode) return undefined;
+
+    let cancelled = false;
+    let started = false;
+    let resizeObserver = null;
+    let intersectionObserver = null;
+
+    const mountDroneScene = async () => {
+      if (started || cancelled) return;
+      started = true;
+      try {
+        const [{ createContactoDroneScene }, { loadTlaquepaqueAssets }] = await Promise.all([
+          import('../scene/ContactoDroneScene.js'),
+          import('../scene/sharedRenderer.js'),
+        ]);
+
+        const { buffer, meta } = await loadTlaquepaqueAssets();
+        if (cancelled || !canvasHostRef.current) return;
+
+        const instance = createContactoDroneScene({
+          container: canvasHostRef.current,
+          buffer,
+          meta,
+          isMobile: window.innerWidth < 768,
+          onReady: () => {
+            if (!cancelled) setSceneReady(true);
+          },
+          onContextLost: () => {
+            if (!cancelled) {
+              setStaticMode(true);
+              setSceneReady(false);
+              setTouchedDown(true);
+            }
+          },
+          onTouchdownChange: (landed) => {
+            if (!cancelled) setTouchedDown(landed);
+          },
+        });
+
+        controllerRef.current = instance;
+        instance.activate();
+        instance.setProgress(progressRef.current);
+        window.addEventListener('resize', instance.resize);
+
+        if (typeof ResizeObserver !== 'undefined' && canvasHostRef.current) {
+          resizeObserver = new ResizeObserver(() => controllerRef.current?.resize());
+          resizeObserver.observe(canvasHostRef.current);
+        }
+      } catch {
+        if (!cancelled) {
+          setStaticMode(true);
+          setSceneReady(false);
+          setTouchedDown(true);
+        }
+      }
+    };
+
+    if (typeof IntersectionObserver !== 'undefined' && sectionRef.current) {
+      intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          if (entries[0]?.isIntersecting) {
+            if (!started) {
+              mountDroneScene();
+            } else {
+              controllerRef.current?.activate();
+            }
+          }
+        },
+        { rootMargin: '320px 0px' }
+      );
+      intersectionObserver.observe(sectionRef.current);
+    } else {
+      mountDroneScene();
+    }
+
+    return () => {
+      cancelled = true;
+      if (controllerRef.current) {
+        window.removeEventListener('resize', controllerRef.current.resize);
+        controllerRef.current.dispose();
+        controllerRef.current = null;
+      }
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
+      if (intersectionObserver) {
+        intersectionObserver.disconnect();
+      }
+    };
+  }, [staticMode]);
+
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
-
-      // Con prefers-reduced-motion: el dron aparece ya aterrizado y con el texto visible
-      mm.add('(prefers-reduced-motion: reduce)', () => {
-        gsap.set('.contact-drone', { x: 0, y: 0, scale: 1, opacity: 1 });
-        gsap.set('.contact-drone-shadow', { scale: 1, opacity: 0.45 });
-        gsap.set('.contact-pad-ring', { opacity: 0.95 });
-        gsap.set('.contact-pad-fill', { opacity: 0.16 });
-        gsap.set('.contact-safe-status', { opacity: 1, y: 0 });
-      });
 
       mm.add(
         {
@@ -41,10 +163,10 @@ export function ContactoSection({ branchId, onBranchChange }) {
         (context) => {
           const { desktop } = context.conditions;
 
-          // Titulo siguiendo el scroll (120 px horizontal escritorio / 60 px vertical movil)
+          // Titulo siguiendo el scroll (120 px horizontal escritorio / -44 px desde arriba movil)
           gsap.fromTo(
             '.band-title',
-            desktop ? { x: 120, y: 0 } : { x: 0, y: 60 },
+            desktop ? { x: 120, y: 0 } : { x: 0, y: -44 },
             {
               x: 0,
               y: 0,
@@ -84,121 +206,25 @@ export function ContactoSection({ branchId, onBranchChange }) {
             }
           );
 
-          // Aterrizaje organico del dron visto desde arriba (una vez por visita, < 2 s)
-          if (hasLandedRef.current) {
-            gsap.set('.contact-drone', { x: 0, y: 0, scale: 1, opacity: 1 });
-            gsap.set('.contact-drone-shadow', { scale: 1, opacity: 0.45 });
-            gsap.set('.contact-pad-ring', { opacity: 0.95 });
-            gsap.set('.contact-pad-fill', { opacity: 0.16 });
-            gsap.set('.contact-safe-status', { opacity: 1, y: 0 });
-            return;
+          // Descenso del dron 3D ligado al scroll hasta tocar suelo mientras el visor esta en pantalla
+          if (!staticMode) {
+            ScrollTrigger.create({
+              trigger: desktop ? sectionRef.current : '.contact-drone-stage',
+              start: 'top 92%',
+              end: desktop ? 'bottom bottom' : 'top 24%',
+              scrub: true,
+              onUpdate: (self) => {
+                progressRef.current = self.progress;
+                controllerRef.current?.setProgress(self.progress);
+              },
+            });
           }
-
-          gsap.set('.contact-drone', {
-            x: 16,
-            y: -26,
-            scale: 1.5,
-            opacity: 0,
-            transformOrigin: '50% 50%',
-          });
-          gsap.set('.contact-drone-shadow', {
-            scale: 0.45,
-            opacity: 0.08,
-            transformOrigin: '50% 50%',
-          });
-          gsap.set('.contact-pad-ring', { opacity: 0.4 });
-          gsap.set('.contact-pad-fill', { opacity: 0 });
-          gsap.set('.contact-safe-status', { opacity: 0, y: 6 });
-
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: sectionRef.current,
-              start: 'top 80%',
-              once: true,
-              onEnter: () => {
-                hasLandedRef.current = true;
-              },
-            },
-          });
-
-          // Descenso suave de 1.45 s mientras las 4 helices giran y se detienen al tocar
-          tl.to(
-            '.contact-drone',
-            {
-              x: 0,
-              y: 0,
-              scale: 1,
-              opacity: 1,
-              duration: 1.45,
-              ease: 'power3.out',
-            },
-            0
-          )
-            .to(
-              '.contact-drone-shadow',
-              {
-                scale: 1,
-                opacity: 0.45,
-                duration: 1.45,
-                ease: 'power3.out',
-              },
-              0
-            )
-            .to(
-              '.drone-rotor-cw',
-              {
-                rotation: 1260,
-                transformOrigin: '50% 50%',
-                duration: 1.45,
-                ease: 'power2.out',
-              },
-              0
-            )
-            .to(
-              '.drone-rotor-ccw',
-              {
-                rotation: -1260,
-                transformOrigin: '50% 50%',
-                duration: 1.45,
-                ease: 'power2.out',
-              },
-              0
-            )
-            // Al tocar: el circulo se ilumina en verde y aparece "Zona segura para hablar"
-            .to(
-              '.contact-pad-ring',
-              {
-                opacity: 0.96,
-                duration: 0.25,
-                ease: 'power2.out',
-              },
-              1.42
-            )
-            .to(
-              '.contact-pad-fill',
-              {
-                opacity: 0.16,
-                duration: 0.28,
-                ease: 'power2.out',
-              },
-              1.42
-            )
-            .to(
-              '.contact-safe-status',
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.32,
-                ease: 'power2.out',
-              },
-              1.46
-            );
         }
       );
 
       return () => mm.revert();
     },
-    { scope: sectionRef }
+    { scope: sectionRef, dependencies: [staticMode] }
   );
 
   const handleSubmit = async (event) => {
@@ -262,6 +288,8 @@ export function ContactoSection({ branchId, onBranchChange }) {
     }
   };
 
+  const showSafeLabel = staticMode || touchedDown;
+
   return (
     <section
       id="contacto"
@@ -273,106 +301,38 @@ export function ContactoSection({ branchId, onBranchChange }) {
       <div className="frame">
         <div className="contact-columns">
           <div className="contact-left">
-            <div className="contact-title-row">
-              <h2 id="contacto-title" className="band-title">
-                Contacto
-              </h2>
-
-              <div className="contact-landing-pad" aria-hidden="true">
-                <svg
-                  className="contact-drone-svg"
-                  viewBox="0 0 120 120"
-                  fill="none"
-                >
-                  {/* Circulo de aterrizaje */}
-                  <circle
-                    className="contact-pad-fill"
-                    cx="60"
-                    cy="60"
-                    r="42"
-                    fill="#2EE59D"
-                  />
-                  <circle
-                    className="contact-pad-ring"
-                    cx="60"
-                    cy="60"
-                    r="42"
-                    stroke="#2EE59D"
-                    strokeWidth="2"
-                  />
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r="24"
-                    stroke="#E9ECEA"
-                    strokeOpacity="0.28"
-                    strokeWidth="1"
-                    strokeDasharray="3 4"
-                  />
-
-                  {/* Sombra suave sobre la huella */}
-                  <ellipse
-                    className="contact-drone-shadow"
-                    cx="60"
-                    cy="64"
-                    rx="18"
-                    ry="14"
-                    fill="#07090B"
-                  />
-
-                  {/* Dron pequeño visto desde arriba */}
-                  <g className="contact-drone">
-                    {/* Brazos diagonales */}
-                    <line x1="38" y1="38" x2="82" y2="82" stroke="#9EA9A6" strokeWidth="2.5" strokeLinecap="round" />
-                    <line x1="82" y1="38" x2="38" y2="82" stroke="#9EA9A6" strokeWidth="2.5" strokeLinecap="round" />
-
-                    {/* Cuerpo central */}
-                    <rect
-                      x="51"
-                      y="49"
-                      width="18"
-                      height="22"
-                      rx="5"
-                      fill="#E9ECEA"
-                    />
-                    {/* Indicador frontal naranja */}
-                    <rect x="57" y="47" width="6" height="3.5" rx="1.5" fill="#F97316" />
-
-                    {/* 4 rotores con helices sencillas */}
-                    <g className="drone-rotor-cw">
-                      <circle cx="38" cy="38" r="10" stroke="#38BDF8" strokeOpacity="0.32" strokeWidth="1" />
-                      <line x1="30" y1="38" x2="46" y2="38" stroke="#E9ECEA" strokeWidth="2" strokeLinecap="round" />
-                      <circle cx="38" cy="38" r="2.2" fill="#2EE59D" />
-                    </g>
-
-                    <g className="drone-rotor-ccw">
-                      <circle cx="82" cy="38" r="10" stroke="#38BDF8" strokeOpacity="0.32" strokeWidth="1" />
-                      <line x1="82" y1="30" x2="82" y2="46" stroke="#E9ECEA" strokeWidth="2" strokeLinecap="round" />
-                      <circle cx="82" cy="38" r="2.2" fill="#2EE59D" />
-                    </g>
-
-                    <g className="drone-rotor-ccw">
-                      <circle cx="38" cy="82" r="10" stroke="#38BDF8" strokeOpacity="0.32" strokeWidth="1" />
-                      <line x1="38" y1="74" x2="38" y2="90" stroke="#E9ECEA" strokeWidth="2" strokeLinecap="round" />
-                      <circle cx="38" cy="82" r="2.2" fill="#2EE59D" />
-                    </g>
-
-                    <g className="drone-rotor-cw">
-                      <circle cx="82" cy="82" r="10" stroke="#38BDF8" strokeOpacity="0.32" strokeWidth="1" />
-                      <line x1="74" y1="82" x2="90" y2="82" stroke="#E9ECEA" strokeWidth="2" strokeLinecap="round" />
-                      <circle cx="82" cy="82" r="2.2" fill="#2EE59D" />
-                    </g>
-                  </g>
-                </svg>
-
-                <span className="contact-safe-status">Zona segura para hablar</span>
-              </div>
-            </div>
-
+            <h2 id="contacto-title" className="band-title">
+              Contacto
+            </h2>
             <p className="band-lead">
               Aquí termina el descenso. Elige el tipo de conversación y cuéntanos qué problema
               técnico buscas resolver.
             </p>
+
+            <div className="contact-drone-stage">
+              <img
+                className={`contact-drone-fallback${sceneReady && !staticMode ? ' is-hidden' : ''}`}
+                src="./media/tlaquepaque-estatica.jpg"
+                alt="Zona segura de aterrizaje sobre la calle reconstruida en Tlaquepaque"
+                width="1440"
+                height="810"
+                loading="lazy"
+                decoding="async"
+              />
+              {!staticMode && (
+                <div
+                  ref={canvasHostRef}
+                  className="contact-drone-canvas"
+                  aria-hidden="true"
+                />
+              )}
+              <p
+                className={`contact-safe-badge${showSafeLabel ? ' is-visible' : ''}`}
+                aria-live="polite"
+              >
+                Zona segura para hablar
+              </p>
+            </div>
 
             <fieldset className="contact-options">
               <legend className="contact-legend">Tipo de solicitud</legend>

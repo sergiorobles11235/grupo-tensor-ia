@@ -19,10 +19,10 @@ export function EquipoSection() {
         (context) => {
           const { desktop } = context.conditions;
 
-          // Titulo siguiendo el scroll (120 px horizontal escritorio / 60 px vertical movil)
+          // Titulo siguiendo el scroll (120 px horizontal escritorio / -44 px desde arriba movil, sin encimar el parrafo)
           gsap.fromTo(
             '.band-title',
-            desktop ? { x: 120, y: 0 } : { x: 0, y: 60 },
+            desktop ? { x: 120, y: 0 } : { x: 0, y: -44 },
             {
               x: 0,
               y: 0,

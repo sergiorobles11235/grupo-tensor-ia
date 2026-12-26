@@ -20,10 +20,17 @@ export function useLenisScroll() {
       if (!target) return;
 
       event.preventDefault();
-      const targetY =
-        href === '#inicio'
-          ? 0
+      let targetY = 0;
+      if (href === '#inicio') {
+        targetY = 0;
+      } else if (href === '#contacto') {
+        const pinTrigger = ScrollTrigger.getById('contacto-pin');
+        targetY = pinTrigger
+          ? Math.round(pinTrigger.end)
           : Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - 72));
+      } else {
+        targetY = Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - 72));
+      }
       lenis.scrollTo(targetY);
       if (window.history && typeof window.history.pushState === 'function') {
         window.history.pushState(null, '', href);

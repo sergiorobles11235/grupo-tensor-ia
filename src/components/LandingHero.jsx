@@ -6,25 +6,17 @@ const MOMENTS = [
     id: 'color-real',
     titulo: 'Color real',
     texto:
-      'Nube real de 34,000 puntos reconstruida desde una sola cámara RGB a altitud emulada de 35 m.',
-    isSafe: false,
+      'Nube completa de 34,000 puntos reconstruida desde una sola cámara RGB a altitud emulada de 35 m.',
+    showLegend: false,
     vistaIlustrativa: false,
   },
   {
-    id: 'suelo-obstaculos',
-    titulo: 'Suelo y obstáculos',
+    id: 'altura',
+    titulo: 'Altura sobre el suelo',
     texto:
-      'Separa suelo firme en verde de volúmenes elevados. Mueve el cursor o toca la nube para probar la mira de 1.2 m.',
-    isSafe: true,
+      'Elevación calculada sobre el plano del suelo (percentiles 2 a 98). Mueve el cursor o toca la nube para explorar la mira.',
+    showLegend: true,
     vistaIlustrativa: true,
-  },
-  {
-    id: 'huella-aterrizaje',
-    titulo: 'Huella de aterrizaje',
-    texto:
-      'Radio de 1.2 m verificado en simulación sobre suelo despejado.',
-    isSafe: true,
-    vistaIlustrativa: false,
   },
 ];
 
@@ -47,10 +39,9 @@ function supportsWebGL() {
 }
 
 function getMomentIndex(progress) {
-  if (progress < 0.20) return -1;
-  if (progress < 0.45) return 0;
-  if (progress < 0.74) return 1;
-  return 2;
+  if (progress < 0.2) return -1;
+  if (progress < 0.54) return 0;
+  return 1;
 }
 
 export function LandingHero() {
@@ -60,6 +51,7 @@ export function LandingHero() {
   const controllerRef = useRef(null);
   const progressRef = useRef(0);
   const momentCardRef = useRef(null);
+  const reticleBadgeRef = useRef(null);
   const detBoxRefs = useRef({});
   const detLineRefs = useRef({});
   const detDotRefs = useRef({});
@@ -68,6 +60,7 @@ export function LandingHero() {
   const [sceneReady, setSceneReady] = useState(false);
   const [openingHidden, setOpeningHidden] = useState(false);
   const [displayedMoment, setDisplayedMoment] = useState(-1);
+  const [heightRange, setHeightRange] = useState({ p2: -0.26, p98: 16.02 });
   const displayedMomentRef = useRef(-1);
   const targetMomentRef = useRef(-1);
   const momentTweenRef = useRef(null);
@@ -96,7 +89,7 @@ export function LandingHero() {
     return () => mq.removeEventListener('change', updatePreference);
   }, []);
 
-  // Transición de un solo texto a la vez: sale por la izquierda, el siguiente entra desde abajo
+  // Transicion de un solo texto a la vez: sale por la izquierda, el siguiente entra desde abajo
   const transitionMoment = (nextIndex) => {
     if (nextIndex === targetMomentRef.current) return;
     targetMomentRef.current = nextIndex;
@@ -131,7 +124,6 @@ export function LandingHero() {
       return;
     }
 
-    // Salida por la izquierda en escritorio (vertical en móvil)
     momentTweenRef.current = gsap.to(card, {
       x: isMobile ? 0 : -48,
       y: isMobile ? -18 : 0,
@@ -154,7 +146,6 @@ export function LandingHero() {
     });
   };
 
-  // Actualización imperativa de las etiquetas 3D reales sin re-renderizar React por cuadro
   const updateDetectionOverlay = (items) => {
     const activeMap = new Map();
     if (Array.isArray(items)) {
@@ -176,7 +167,6 @@ export function LandingHero() {
         return;
       }
 
-      // Recuadro que se cierra sobre el objeto al avanzar el scroll
       const scaleClose = 1 + (1 - item.progress) * 0.65;
       const bw = item.bw * scaleClose;
       const bh = item.bh * scaleClose;
@@ -210,6 +200,19 @@ export function LandingHero() {
         tag.style.opacity = String(item.opacity);
       }
     });
+  };
+
+  const updateReticleBadge = (info) => {
+    const el = reticleBadgeRef.current;
+    if (!el) return;
+    if (!info || !info.visible) {
+      el.style.opacity = '0';
+      return;
+    }
+    el.textContent = info.safe ? 'Zona segura' : 'No segura';
+    el.className = `reticle-badge ${info.safe ? 'is-safe' : 'is-unsafe'}`;
+    el.style.transform = `translate3d(${info.x.toFixed(1)}px, ${info.y.toFixed(1)}px, 0)`;
+    el.style.opacity = '1';
   };
 
   useGSAP(
@@ -258,17 +261,16 @@ export function LandingHero() {
           }
         );
 
-        // Abre el velo oscuro al descender hacia la nube
         gsap.fromTo(
           '.landing-scrim',
           { opacity: 1 },
           {
-            opacity: 0.14,
+            opacity: 0.12,
             ease: 'none',
             scrollTrigger: {
               trigger: runwayRef.current,
               start: 'top top',
-              end: '55% top',
+              end: '48% top',
               scrub: 0.5,
             },
           }
@@ -295,8 +297,14 @@ export function LandingHero() {
         ]);
 
         const { buffer, meta } = await loadTlaquepaqueAssets();
-
         if (cancelled || !canvasHostRef.current) return;
+
+        if (meta.altura_suelo_m) {
+          setHeightRange({
+            p2: meta.altura_suelo_m.p2,
+            p98: meta.altura_suelo_m.p98,
+          });
+        }
 
         const instance = createTlaquepaqueDescent({
           container: canvasHostRef.current,
@@ -315,6 +323,7 @@ export function LandingHero() {
             }
           },
           onDetectionsFrame: updateDetectionOverlay,
+          onReticleFrame: updateReticleBadge,
         });
 
         controllerRef.current = instance;
@@ -369,7 +378,6 @@ export function LandingHero() {
   };
 
   const handleStagePointerDown = (event) => {
-    // En táctil aparece al tocar sin bloquear el scroll vertical
     if (event.pointerType === 'touch') {
       controllerRef.current?.setPointer(event.clientX, event.clientY);
     }
@@ -382,6 +390,7 @@ export function LandingHero() {
   };
 
   const activeMoment = displayedMoment >= 0 ? MOMENTS[displayedMoment] : null;
+  const midHeight = ((heightRange.p2 + heightRange.p98) / 2).toFixed(1);
 
   return (
     <section
@@ -401,7 +410,7 @@ export function LandingHero() {
         <img
           className={`landing-fallback-img${sceneReady && !staticMode ? ' is-hidden' : ''}`}
           src="./media/tlaquepaque-estatica.jpg"
-          alt="Vista aérea de una calle urbana en Tlaquepaque utilizada para reconstrucción 3D en simulación"
+          alt="Vista aérea de una calle urbana en Tlaquepaque reconstruida en 3D en simulación"
           width="1440"
           height="810"
           decoding="async"
@@ -417,7 +426,7 @@ export function LandingHero() {
 
         <div className={`frame landing-opening${openingHidden ? ' is-hidden' : ''}`}>
           <h1 id="hero-title" className="landing-title">
-            Con una sola cámara, reconstruimos una calle en 3D y buscamos dónde aterrizar
+            Con una sola cámara, reconstruimos una calle en 3D y analizamos el terreno
           </h1>
           <p className="landing-subtitle">
             Grupo TensorIA. Investigación aplicada y consultoría de ingeniería en IA.
@@ -437,8 +446,8 @@ export function LandingHero() {
 
           {!staticMode && (
             <div className="landing-skip-row">
-              <span>Desplázate para recorrer la nube hasta la huella de aterrizaje.</span>
-              <a href="#trabajo">Saltar el descenso</a>
+              <span>Desplázate para orbitar la nube en 3D y ver el mapa de altura.</span>
+              <a href="#trabajo">Saltar vista 3D</a>
             </div>
           )}
         </div>
@@ -501,17 +510,28 @@ export function LandingHero() {
                 </span>
               );
             })}
+
+            <span ref={reticleBadgeRef} className="reticle-badge" />
           </div>
         )}
 
         {!staticMode && activeMoment && (
           <div className="landing-moment-dock" aria-live="polite">
-            <div
-              ref={momentCardRef}
-              className={`landing-moment-card${activeMoment.isSafe ? ' is-safe' : ''}`}
-            >
+            <div ref={momentCardRef} className="landing-moment-card">
               <p className="landing-moment-title">{activeMoment.titulo}</p>
               <p className="landing-moment-text">{activeMoment.texto}</p>
+
+              {activeMoment.showLegend && (
+                <div className="viridis-legend" aria-label="Escala de altura sobre el suelo en metros">
+                  <div className="viridis-bar" />
+                  <div className="viridis-ticks">
+                    <span>{heightRange.p2.toFixed(1)} m</span>
+                    <span>{midHeight} m</span>
+                    <span>{heightRange.p98.toFixed(1)} m</span>
+                  </div>
+                </div>
+              )}
+
               {activeMoment.vistaIlustrativa && (
                 <p className="landing-reticle-note">Vista ilustrativa</p>
               )}

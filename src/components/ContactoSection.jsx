@@ -17,6 +17,8 @@ function supportsWebGL() {
 export function ContactoSection({ branchId, onBranchChange }) {
   const sectionRef = useRef(null);
   const canvasHostRef = useRef(null);
+  const foregroundRef = useRef(null);
+  const scrimRef = useRef(null);
   const controllerRef = useRef(null);
   const progressRef = useRef(0);
 
@@ -29,7 +31,7 @@ export function ContactoSection({ branchId, onBranchChange }) {
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(null);
   const [sceneReady, setSceneReady] = useState(false);
-  const [phase, setPhase] = useState('approach');
+  const [formInteractive, setFormInteractive] = useState(false);
 
   const [staticMode, setStaticMode] = useState(() => {
     if (typeof window === 'undefined') return true;
@@ -48,7 +50,7 @@ export function ContactoSection({ branchId, onBranchChange }) {
       if (mq.matches || !supportsWebGL()) {
         setStaticMode(true);
         setSceneReady(false);
-        setPhase('form');
+        setFormInteractive(true);
       } else {
         setStaticMode(false);
       }
@@ -58,7 +60,23 @@ export function ContactoSection({ branchId, onBranchChange }) {
     return () => mq.removeEventListener('change', syncPreference);
   }, []);
 
-  // Carga diferida de la escena 3D a pantalla completa reutilizando el renderizador WebGL
+  // Revela Contacto conforme el dron cruza la pantalla hacia la camara (0.72 -> 0.94)
+  const applyVisualProgress = (p) => {
+    const reveal = Math.max(0, Math.min(1, (p - 0.72) / 0.22));
+    const eased = reveal * reveal * (3 - 2 * reveal);
+
+    if (foregroundRef.current) {
+      foregroundRef.current.style.opacity = String(eased);
+      foregroundRef.current.style.transform = `translate3d(0, ${((1 - eased) * 24).toFixed(1)}px, 0)`;
+    }
+    if (scrimRef.current) {
+      scrimRef.current.style.opacity = String(0.1 + eased * 0.72);
+    }
+
+    setFormInteractive(p >= 0.88);
+  };
+
+  // Carga diferida de la escena 3D reutilizando el renderizador WebGL compartido
   useEffect(() => {
     if (staticMode) return undefined;
 
@@ -91,17 +109,16 @@ export function ContactoSection({ branchId, onBranchChange }) {
             if (!cancelled) {
               setStaticMode(true);
               setSceneReady(false);
-              setPhase('form');
+              setFormInteractive(true);
             }
           },
-          onPhaseChange: (nextPhase) => {
-            if (!cancelled) setPhase(nextPhase);
-          },
+          onProgressVisual: applyVisualProgress,
         });
 
         controllerRef.current = instance;
         instance.activate();
         instance.setProgress(progressRef.current);
+        applyVisualProgress(progressRef.current);
         window.addEventListener('resize', instance.resize);
 
         if (typeof ResizeObserver !== 'undefined' && canvasHostRef.current) {
@@ -112,7 +129,7 @@ export function ContactoSection({ branchId, onBranchChange }) {
         if (!cancelled) {
           setStaticMode(true);
           setSceneReady(false);
-          setPhase('form');
+          setFormInteractive(true);
         }
       }
     };
@@ -128,7 +145,7 @@ export function ContactoSection({ branchId, onBranchChange }) {
             }
           }
         },
-        { rootMargin: '320px 0px' }
+        { rootMargin: '360px 0px' }
       );
       intersectionObserver.observe(sectionRef.current);
     } else {
@@ -151,8 +168,17 @@ export function ContactoSection({ branchId, onBranchChange }) {
     };
   }, [staticMode]);
 
+  // Pin real con GSAP ScrollTrigger (pin: true, pinSpacing: true): 250 % escritorio, 150 % movil
   useGSAP(
     () => {
+      if (staticMode) {
+        if (foregroundRef.current) {
+          foregroundRef.current.style.opacity = '1';
+          foregroundRef.current.style.transform = 'none';
+        }
+        return undefined;
+      }
+
       const mm = gsap.matchMedia();
 
       mm.add(
@@ -163,89 +189,27 @@ export function ContactoSection({ branchId, onBranchChange }) {
         (context) => {
           const { desktop } = context.conditions;
 
-          // Secuencia a pantalla completa controlada por scroll (~2.5 pantallas escritorio, ~1.5 movil)
-          if (!staticMode) {
-            const scrollSpan = () =>
-              Math.max(
-                desktop ? 460 : 320,
-                Math.round(window.innerHeight * (desktop ? 1.55 : 0.95))
-              );
-
-            ScrollTrigger.create({
-              trigger: sectionRef.current,
-              start: 'top top',
-              end: () => `+=${scrollSpan()}`,
-              scrub: true,
-              invalidateOnRefresh: true,
-              onUpdate: (self) => {
-                progressRef.current = self.progress;
-                controllerRef.current?.setProgress(self.progress);
-              },
-            });
-
-            // Oscurece el velo del fondo conforme se disuelve la nube para asegurar contraste del formulario
-            gsap.fromTo(
-              '.contact-backdrop-scrim',
-              { opacity: 0.08 },
-              {
-                opacity: 0.78,
-                ease: 'none',
-                scrollTrigger: {
-                  trigger: sectionRef.current,
-                  start: 'top top',
-                  end: () => `+=${scrollSpan()}`,
-                  scrub: true,
-                  invalidateOnRefresh: true,
-                },
-              }
-            );
-          }
-
-          // Titulo siguiendo el scroll (120 px horizontal escritorio / -44 px desde arriba movil)
-          gsap.fromTo(
-            '.band-title',
-            desktop ? { x: 120, y: 0 } : { x: 0, y: -44 },
-            {
-              x: 0,
-              y: 0,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: '.contact-foreground',
-                start: 'top 92%',
-                end: 'top 35%',
-                scrub: 0.5,
-              },
-            }
-          );
-
-          // Opciones y formulario entrando desde los lados (160 px escritorio / 80 px vertical movil)
-          const cards = gsap.utils.toArray('.contact-option-wrap, .contact-form-surface');
-          gsap.fromTo(
-            cards,
-            {
-              x: (i) => (desktop ? (i % 2 === 0 ? -160 : 160) : 0),
-              y: desktop ? 0 : 80,
-              scale: 0.85,
-              opacity: 0,
+          ScrollTrigger.create({
+            id: 'contacto-pin',
+            trigger: sectionRef.current,
+            start: 'top top',
+            end: () => `+=${Math.round(window.innerHeight * (desktop ? 2.5 : 1.5))}`,
+            pin: true,
+            pinSpacing: true,
+            scrub: true,
+            invalidateOnRefresh: true,
+            onEnter: () => controllerRef.current?.activate(),
+            onEnterBack: () => controllerRef.current?.activate(),
+            onUpdate: (self) => {
+              progressRef.current = self.progress;
+              controllerRef.current?.setProgress(self.progress);
+              applyVisualProgress(self.progress);
             },
-            {
-              x: 0,
-              y: 0,
-              scale: 1,
-              opacity: 1,
-              duration: 0.7,
-              stagger: 0.15,
-              ease: 'power3.out',
-              scrollTrigger: {
-                trigger: '.contact-columns',
-                start: 'top 86%',
-                toggleActions: 'play none none reverse',
-              },
-            }
-          );
+          });
         }
       );
 
+      ScrollTrigger.refresh();
       return () => mm.revert();
     },
     { scope: sectionRef, dependencies: [staticMode] }
@@ -312,18 +276,16 @@ export function ContactoSection({ branchId, onBranchChange }) {
     }
   };
 
-  const showFloatingSafeCue = !staticMode && phase === 'safe';
-  const showSkipAnim = !staticMode && (phase === 'approach' || phase === 'wave');
-
   return (
     <section
+      id="contacto"
       ref={sectionRef}
       data-band="dark"
       data-nav-id="contacto"
       className={`contact-band${staticMode ? ' is-static' : ''}`}
       aria-labelledby="contacto-title"
     >
-      <div className="contact-backdrop">
+      <div className="contact-stage-bg">
         <img
           className={`contact-fallback-img${sceneReady && !staticMode ? ' is-hidden' : ''}`}
           src="./media/tlaquepaque-estatica.jpg"
@@ -341,165 +303,154 @@ export function ContactoSection({ branchId, onBranchChange }) {
             aria-hidden="true"
           />
         )}
-        <div className="contact-backdrop-scrim" aria-hidden="true" />
-
-        {!staticMode && (
-          <div
-            className={`contact-safe-cue${showFloatingSafeCue ? ' is-visible' : ''}`}
-            aria-hidden={!showFloatingSafeCue}
-          >
-            <p className="contact-safe-cue-text">Zona segura para hablar</p>
-          </div>
-        )}
-
-        {showSkipAnim && (
-          <a className="contact-skip-btn" href="#contacto">
-            Saltar animación
-          </a>
-        )}
+        <div ref={scrimRef} className="contact-backdrop-scrim" aria-hidden="true" />
       </div>
 
-      <div className="contact-scroll-content">
-        {!staticMode && <div className="contact-runway-spacer" aria-hidden="true" />}
+      {!staticMode && !formInteractive && (
+        <a className="contact-skip-btn" href="#contacto">
+          Saltar animación
+        </a>
+      )}
 
-        <div id="contacto" className="contact-foreground">
-          <div className="frame">
-            <div className="contact-columns">
-              <div className="contact-left">
-                <p className="contact-safe-eyebrow">Zona segura para hablar</p>
-                <h2 id="contacto-title" className="band-title">
-                  Contacto
-                </h2>
-                <p className="band-lead">
-                  Aquí termina el descenso. Elige el tipo de conversación y cuéntanos qué problema
-                  técnico buscas resolver.
-                </p>
+      <div
+        ref={foregroundRef}
+        className={`contact-foreground${formInteractive || staticMode ? ' is-interactive' : ''}`}
+      >
+        <div className="frame">
+          <div className="contact-columns">
+            <div className="contact-left">
+              <p className="contact-safe-eyebrow">Zona segura para hablar</p>
+              <h2 id="contacto-title" className="band-title">
+                Contacto
+              </h2>
+              <p className="band-lead">
+                Elige el tipo de conversación y cuéntanos qué problema técnico buscas resolver.
+              </p>
 
-                <fieldset className="contact-options">
-                  <legend className="contact-legend">Tipo de solicitud</legend>
-                  <div className="contact-option-group">
-                    {OPCIONES_CONTACTO.map((opt) => {
-                      const checked = activeOption.id === opt.id;
-                      const touchKey = `contact-${opt.id}`;
-                      return (
-                        <div key={opt.id} className="contact-option-wrap">
-                          <label
-                            className={`contact-option lift-card is-dark-lift${
-                              checked ? ' is-selected' : ''
-                            }${isTouched(touchKey) ? ' is-touched' : ''}`}
-                            {...getTouchProps(touchKey)}
-                          >
-                            <input
-                              type="radio"
-                              name="tipo-solicitud"
-                              value={opt.id}
-                              checked={checked}
-                              onChange={() => onBranchChange(opt.id)}
-                            />
-                            <span className="contact-option-title">{opt.titulo}</span>
-                            <span className="contact-option-desc">{opt.descripcion}</span>
-                          </label>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              </div>
-
-              <div className="contact-right">
-                <div className="contact-form-surface">
-                  {submitted ? (
-                    <div className="contact-confirmation" role="status" aria-live="polite">
-                      <h3>Aterrizaje confirmado: recibimos tu mensaje</h3>
-                      <p>
-                        Gracias, {submitted.nombre}. Registramos tu solicitud de{' '}
-                        {submitted.tipo.toLowerCase()} y responderemos a {submitted.correo}.
-                      </p>
-                      <button
-                        type="button"
-                        className="btn-secondary-dark"
-                        onClick={() => setSubmitted(null)}
-                      >
-                        Enviar otro mensaje
-                      </button>
-                    </div>
-                  ) : (
-                    <form className="contact-form" onSubmit={handleSubmit} noValidate>
-                      <input
-                        type="checkbox"
-                        name="botcheck"
-                        checked={botcheck}
-                        onChange={(e) => setBotcheck(e.target.checked)}
-                        tabIndex={-1}
-                        autoComplete="off"
-                        aria-hidden="true"
-                        className="sr-only"
-                      />
-
-                      <div className="form-field">
-                        <label htmlFor="gt-nombre">Nombre</label>
-                        <input
-                          id="gt-nombre"
-                          type="text"
-                          autoComplete="name"
-                          placeholder="Nombre y apellido"
-                          value={nombre}
-                          onChange={(e) => setNombre(e.target.value)}
-                          required
-                        />
-                      </div>
-
-                      <div className="form-field">
-                        <label htmlFor="gt-correo">Correo electrónico</label>
-                        <input
-                          id="gt-correo"
-                          type="email"
-                          autoComplete="email"
-                          placeholder="nombre@organizacion.com"
-                          value={correo}
-                          onChange={(e) => setCorreo(e.target.value)}
-                          required
-                        />
-                      </div>
-
-                      <div className="form-field">
-                        <label htmlFor="gt-organizacion">
-                          Organización o institución (opcional)
+              <fieldset className="contact-options">
+                <legend className="contact-legend">Tipo de solicitud</legend>
+                <div className="contact-option-group">
+                  {OPCIONES_CONTACTO.map((opt) => {
+                    const checked = activeOption.id === opt.id;
+                    const touchKey = `contact-${opt.id}`;
+                    return (
+                      <div key={opt.id} className="contact-option-wrap">
+                        <label
+                          className={`contact-option lift-card is-dark-lift${
+                            checked ? ' is-selected' : ''
+                          }${isTouched(touchKey) ? ' is-touched' : ''}`}
+                          {...getTouchProps(touchKey)}
+                        >
+                          <input
+                            type="radio"
+                            name="tipo-solicitud"
+                            value={opt.id}
+                            checked={checked}
+                            onChange={() => onBranchChange(opt.id)}
+                          />
+                          <span className="contact-option-title">{opt.titulo}</span>
+                          <span className="contact-option-desc">{opt.descripcion}</span>
                         </label>
-                        <input
-                          id="gt-organizacion"
-                          type="text"
-                          autoComplete="organization"
-                          placeholder="Empresa, universidad o laboratorio"
-                          value={organizacion}
-                          onChange={(e) => setOrganizacion(e.target.value)}
-                        />
                       </div>
-
-                      <div className="form-field">
-                        <label htmlFor="gt-mensaje">Contexto técnico</label>
-                        <textarea
-                          id="gt-mensaje"
-                          rows={5}
-                          placeholder={activeOption.placeholder}
-                          value={mensaje}
-                          onChange={(e) => setMensaje(e.target.value)}
-                          required
-                        />
-                      </div>
-
-                      {error && (
-                        <p className="form-error" role="alert">
-                          {error}
-                        </p>
-                      )}
-
-                      <button type="submit" className="btn-submit" disabled={sending}>
-                        {sending ? 'Enviando mensaje...' : 'Enviar mensaje'}
-                      </button>
-                    </form>
-                  )}
+                    );
+                  })}
                 </div>
+              </fieldset>
+            </div>
+
+            <div className="contact-right">
+              <div className="contact-form-surface">
+                {submitted ? (
+                  <div className="contact-confirmation" role="status" aria-live="polite">
+                    <h3>Aterrizaje confirmado: recibimos tu mensaje</h3>
+                    <p>
+                      Gracias, {submitted.nombre}. Registramos tu solicitud de{' '}
+                      {submitted.tipo.toLowerCase()} y responderemos a {submitted.correo}.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-secondary-dark"
+                      onClick={() => setSubmitted(null)}
+                    >
+                      Enviar otro mensaje
+                    </button>
+                  </div>
+                ) : (
+                  <form className="contact-form" onSubmit={handleSubmit} noValidate>
+                    <input
+                      type="checkbox"
+                      name="botcheck"
+                      checked={botcheck}
+                      onChange={(e) => setBotcheck(e.target.checked)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      className="sr-only"
+                    />
+
+                    <div className="form-field">
+                      <label htmlFor="gt-nombre">Nombre</label>
+                      <input
+                        id="gt-nombre"
+                        type="text"
+                        autoComplete="name"
+                        placeholder="Nombre y apellido"
+                        value={nombre}
+                        onChange={(e) => setNombre(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor="gt-correo">Correo electrónico</label>
+                      <input
+                        id="gt-correo"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="nombre@organizacion.com"
+                        value={correo}
+                        onChange={(e) => setCorreo(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor="gt-organizacion">
+                        Organización o institución (opcional)
+                      </label>
+                      <input
+                        id="gt-organizacion"
+                        type="text"
+                        autoComplete="organization"
+                        placeholder="Empresa, universidad o laboratorio"
+                        value={organizacion}
+                        onChange={(e) => setOrganizacion(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor="gt-mensaje">Contexto técnico</label>
+                      <textarea
+                        id="gt-mensaje"
+                        rows={5}
+                        placeholder={activeOption.placeholder}
+                        value={mensaje}
+                        onChange={(e) => setMensaje(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    {error && (
+                      <p className="form-error" role="alert">
+                        {error}
+                      </p>
+                    )}
+
+                    <button type="submit" className="btn-submit" disabled={sending}>
+                      {sending ? 'Enviando mensaje...' : 'Enviar mensaje'}
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
           </div>

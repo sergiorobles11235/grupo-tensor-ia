@@ -636,14 +636,22 @@
 }
 
 /* =========================================================
-   CONTACTO: Escena final a pantalla completa (continuacion de portada)
+   CONTACTO: Seccion fijada (pin: true) a pantalla completa
    ========================================================= */
 .contact-band {
   position: relative;
   z-index: 3;
+  min-height: 100svh;
   background-color: var(--bg-scene);
   color: var(--ink-scene);
   overflow-x: clip;
+  display: flex;
+  align-items: center;
+}
+
+.contact-band.is-static {
+  min-height: auto;
+  display: block;
 }
 
 .contact-band a {
@@ -651,20 +659,13 @@
   text-decoration: underline;
 }
 
-.contact-backdrop {
-  position: sticky;
-  top: 0;
-  width: 100%;
-  height: 100svh;
+.contact-stage-bg {
+  position: absolute;
+  inset: 0;
   z-index: 0;
   overflow: hidden;
   background-color: var(--bg-scene);
-}
-
-.contact-band.is-static .contact-backdrop {
-  position: absolute;
-  inset: 0;
-  height: 100%;
+  pointer-events: none;
 }
 
 .contact-fallback-img {
@@ -683,9 +684,10 @@
 
 .contact-canvas-host {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: 100svh;
   pointer-events: none;
 }
 
@@ -700,54 +702,23 @@
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    circle at 38% 58%,
-    rgba(7, 9, 11, 0.36) 0%,
+    circle at 46% 52%,
+    rgba(7, 9, 11, 0.32) 0%,
     rgba(7, 9, 11, 0.88) 72%,
     rgba(7, 9, 11, 0.96) 100%
   );
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
 .contact-band:not(.is-static) .contact-backdrop-scrim {
-  opacity: 0.08;
-}
-
-.contact-safe-cue {
-  position: absolute;
-  left: var(--edge-left);
-  right: var(--edge-right);
-  bottom: clamp(32px, 7vh, 72px);
-  z-index: 2;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.35s ease, transform 0.35s ease;
-}
-
-.contact-safe-cue.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.contact-safe-cue-text {
-  display: inline-block;
-  padding: 10px 16px;
-  background-color: rgba(7, 9, 11, 0.86);
-  border-left: 3px solid var(--safe-green);
-  color: var(--safe-green);
-  font-family: var(--font-sans);
-  font-stretch: 125%;
-  font-variation-settings: 'wdth' 125;
-  font-size: var(--fs-3);
-  font-weight: 700;
-  line-height: 1.15;
+  opacity: 0.1;
 }
 
 .contact-skip-btn {
   position: absolute;
   right: var(--edge-right);
-  bottom: clamp(24px, 4.5vh, 44px);
-  z-index: 4;
+  top: calc(100svh - clamp(68px, 8vh, 88px));
+  z-index: 5;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -766,36 +737,24 @@
   background-color: rgba(56, 189, 248, 0.14);
 }
 
-.contact-scroll-content {
-  position: relative;
-  z-index: 2;
-  margin-top: -100svh;
-  pointer-events: none;
-}
-
-.contact-band.is-static .contact-scroll-content {
-  margin-top: 0;
-  pointer-events: auto;
-}
-
-/* 2.25 pantallas de pista antes de que el formulario entre en cuadro (cero traslapes en degradacion) */
-.contact-runway-spacer {
-  height: 220vh;
-  pointer-events: none;
-}
-
 .contact-foreground {
   position: relative;
+  z-index: 2;
+  width: 100%;
+  padding-top: calc(var(--header-height) + clamp(24px, 3.5vw, 48px));
+  padding-bottom: clamp(48px, 6vw, 84px);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.contact-foreground.is-interactive,
+.contact-band.is-static .contact-foreground {
   pointer-events: auto;
-  min-height: 100svh;
-  display: flex;
-  align-items: center;
-  padding-top: calc(var(--header-height) + clamp(36px, 5vw, 64px));
-  padding-bottom: clamp(64px, 8vw, 112px);
 }
 
 .contact-band.is-static .contact-foreground {
-  min-height: auto;
+  opacity: 1;
   padding-top: clamp(84px, 10vw, 128px);
 }
 
@@ -1091,13 +1050,7 @@
     gap: 40px;
   }
 
-  /* ~1.5 pantallas limpias en movil antes de que entre el formulario */
-  .contact-runway-spacer {
-    height: 162vh;
-  }
-
-  .contact-foreground {
-    min-height: auto;
+  .contact-band {
     align-items: flex-start;
   }
 
@@ -1112,8 +1065,7 @@
   .portrait-zoom-wrap,
   .work-tab,
   .work-tab::after,
-  .contact-fallback-img,
-  .contact-safe-cue {
+  .contact-fallback-img {
     transition: none;
   }
 

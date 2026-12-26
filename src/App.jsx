@@ -15,7 +15,7 @@ export default function App() {
   return (
     <>
       <a className="skip-link" href="#trabajo">
-        Saltar el descenso
+        Saltar vista 3D
       </a>
 
       <SiteHeader />

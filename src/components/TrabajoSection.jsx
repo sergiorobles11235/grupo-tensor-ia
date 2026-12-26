@@ -1,164 +1,315 @@
 import { useRef, useState } from 'react';
 import { gsap, ScrollTrigger, useGSAP } from '../lib/gsapSetup';
 import { PROYECTOS } from '../data/proyectos';
+import { useTouchHighlight } from '../hooks/useTouchHighlight';
+
+function parseMetricValue(raw) {
+  const match = String(raw).match(/^([^\d.-]*)(\d+(?:\.(\d+))?)(.*)$/);
+  if (!match) return null;
+  const [, prefix, numStr, decPart = '', suffix] = match;
+  return {
+    prefix,
+    target: Number.parseFloat(numStr),
+    decimals: decPart.length,
+    suffix,
+  };
+}
 
 export function TrabajoSection() {
   const sectionRef = useRef(null);
   const caseStageRef = useRef(null);
   const videoRef = useRef(null);
+  const countedProjectsRef = useRef(new Set());
   const [activeId, setActiveId] = useState(PROYECTOS[0].id);
-  const [hoveredId, setHoveredId] = useState(null);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
+  const { getTouchProps, isTouched } = useTouchHighlight();
 
   const activeProject = PROYECTOS.find((p) => p.id === activeId) || PROYECTOS[0];
-  const previewProject = PROYECTOS.find((p) => p.id === hoveredId) || null;
   const activeStep = activeProject.pasosMetodo[activeStepIndex] || activeProject.pasosMetodo[0];
 
-  // Regla superior del índice con scrub (sin clipPath ni movimiento sobre texto)
+  // Desplazamiento horizontal del titulo de seccion
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
 
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.fromTo(
-          '.work-index-rule',
-          { scaleX: 0 },
-          {
-            scaleX: 1,
-            transformOrigin: 'left center',
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.work-index-wrap',
-              start: 'top 92%',
-              end: 'top 56%',
-              scrub: 0.6,
-            },
-          }
-        );
-      });
+      mm.add(
+        {
+          desktop: '(prefers-reduced-motion: no-preference) and (min-width: 768px)',
+          mobile: '(prefers-reduced-motion: no-preference) and (max-width: 767px)',
+        },
+        (context) => {
+          const { desktop } = context.conditions;
+
+          gsap.fromTo(
+            '.band-title',
+            desktop ? { x: 120, y: 0 } : { x: 0, y: 60 },
+            {
+              x: 0,
+              y: 0,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: sectionRef.current,
+                start: 'top 92%',
+                end: 'top 30%',
+                scrub: 0.5,
+              },
+            }
+          );
+        }
+      );
 
       return () => mm.revert();
     },
     { scope: sectionRef }
   );
 
-  // Scrub del caso activo: solo líneas, apertura del reproductor y pasos sincronizados del método
+  // Caso activo: parallax en video, pasos sincronizados, bloques y conteo de cifras
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
 
-      mm.add('(prefers-reduced-motion: no-preference)', () => {
-        gsap.fromTo(
-          '.case-media',
-          { clipPath: 'inset(0% 8% 0% 0%)' },
-          {
-            clipPath: 'inset(0% 0% 0% 0%)',
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.case-method-split',
-              start: 'top 90%',
-              end: 'top 45%',
-              scrub: 0.6,
-            },
-          }
-        );
-
-        gsap.fromTo(
-          '.case-video',
-          { scale: 1.05 },
-          {
-            scale: 1,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.case-method-split',
-              start: 'top 90%',
-              end: 'top 45%',
-              scrub: 0.6,
-            },
-          }
-        );
-
-        // Sincronización de cada paso del método junto al video fijo
-        const stepEls = gsap.utils.toArray('.method-step');
-        stepEls.forEach((stepEl, index) => {
-          const barEl = stepEl.querySelector('.method-step-bar');
-          if (barEl) {
-            gsap.fromTo(
-              barEl,
-              { scaleY: 0 },
-              {
-                scaleY: 1,
-                transformOrigin: 'top center',
-                ease: 'none',
-                scrollTrigger: {
-                  trigger: stepEl,
-                  start: 'top 76%',
-                  end: 'bottom 42%',
-                  scrub: 0.5,
-                },
-              }
-            );
-          }
-
-          ScrollTrigger.create({
-            trigger: stepEl,
-            start: 'top 60%',
-            end: 'bottom 42%',
-            onEnter: () => setActiveStepIndex(index),
-            onEnterBack: () => setActiveStepIndex(index),
-          });
+      // Con prefers-reduced-motion: cifras finales desde el inicio sin desplazamientos
+      mm.add('(prefers-reduced-motion: reduce)', () => {
+        const liveNodes = gsap.utils.toArray('.metric-live');
+        liveNodes.forEach((node) => {
+          const finalText = node.getAttribute('data-final');
+          if (finalText) node.textContent = finalText;
         });
-
-        gsap.fromTo(
-          '.case-metrics-rule',
-          { scaleX: 0 },
-          {
-            scaleX: 1,
-            transformOrigin: 'left center',
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.case-metrics-wrap',
-              start: 'top 92%',
-              end: 'top 58%',
-              scrub: 0.6,
-            },
-          }
-        );
-
-        const rules = gsap.utils.toArray('.case-editorial-rule');
-        gsap.fromTo(
-          rules,
-          { scaleX: 0 },
-          {
-            scaleX: 1,
-            transformOrigin: 'left center',
-            stagger: 0.1,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.case-editorial-grid',
-              start: 'top 92%',
-              end: 'top 54%',
-              scrub: 0.6,
-            },
-          }
-        );
-
-        gsap.fromTo(
-          '.case-limits-bar',
-          { scaleY: 0 },
-          {
-            scaleY: 1,
-            transformOrigin: 'top center',
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.case-editorial-block.is-limits',
-              start: 'top 92%',
-              end: 'top 58%',
-              scrub: 0.6,
-            },
-          }
-        );
       });
+
+      mm.add(
+        {
+          desktop: '(prefers-reduced-motion: no-preference) and (min-width: 768px)',
+          mobile: '(prefers-reduced-motion: no-preference) and (max-width: 767px)',
+        },
+        (context) => {
+          const { desktop } = context.conditions;
+
+          // Video: parallax con scrub y zoom de 1.15 a 1 dentro de su marco
+          gsap.fromTo(
+            '.case-video',
+            { scale: 1.15, yPercent: desktop ? -6 : -3 },
+            {
+              scale: 1,
+              yPercent: desktop ? 6 : 3,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '.case-media',
+                start: 'top bottom',
+                end: 'bottom top',
+                scrub: 0.6,
+              },
+            }
+          );
+
+          // Sincronizacion de barras y foco de pasos del metodo junto al video fijo
+          const stepEls = gsap.utils.toArray('.method-step');
+          stepEls.forEach((stepEl, index) => {
+            const barEl = stepEl.querySelector('.method-step-bar');
+            if (barEl) {
+              gsap.fromTo(
+                barEl,
+                { scaleY: 0 },
+                {
+                  scaleY: 1,
+                  transformOrigin: 'top center',
+                  ease: 'none',
+                  scrollTrigger: {
+                    trigger: stepEl,
+                    start: 'top 78%',
+                    end: 'bottom 42%',
+                    scrub: 0.5,
+                  },
+                }
+              );
+            }
+
+            ScrollTrigger.create({
+              trigger: stepEl,
+              start: 'top 60%',
+              end: 'bottom 42%',
+              onEnter: () => setActiveStepIndex(index),
+              onEnterBack: () => setActiveStepIndex(index),
+            });
+          });
+
+          // Entrada de pasos del metodo (sin scrub, toggleActions)
+          gsap.fromTo(
+            stepEls,
+            {
+              x: (i) => (desktop ? (i % 2 === 0 ? 160 : -160) : 0),
+              y: desktop ? 0 : 80,
+              scale: 0.85,
+              opacity: 0,
+            },
+            {
+              x: 0,
+              y: 0,
+              scale: 1,
+              opacity: 1,
+              duration: 0.7,
+              stagger: 0.15,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: '.method-steps-list',
+                start: 'top 86%',
+                toggleActions: 'play none none reverse',
+              },
+            }
+          );
+
+          gsap.fromTo(
+            '.case-metrics-rule',
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              transformOrigin: 'left center',
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '.case-metrics-wrap',
+                start: 'top 92%',
+                end: 'top 58%',
+                scrub: 0.6,
+              },
+            }
+          );
+
+          // Cifras verificadas: entrada alternada + conteo desde 0 la primera vez que entran
+          const metricItems = gsap.utils.toArray('.case-metric-item');
+          gsap.fromTo(
+            metricItems,
+            {
+              x: (i) => (desktop ? (i % 2 === 0 ? -160 : 160) : 0),
+              y: desktop ? 0 : 80,
+              scale: 0.85,
+              opacity: 0,
+            },
+            {
+              x: 0,
+              y: 0,
+              scale: 1,
+              opacity: 1,
+              duration: 0.7,
+              stagger: 0.15,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: '.case-metrics',
+                start: 'top 86%',
+                toggleActions: 'play none none reverse',
+              },
+            }
+          );
+
+          const liveNodes = gsap.utils.toArray('.metric-live');
+          const alreadyCounted = countedProjectsRef.current.has(activeId);
+
+          if (alreadyCounted) {
+            liveNodes.forEach((node) => {
+              const finalText = node.getAttribute('data-final');
+              if (finalText) node.textContent = finalText;
+            });
+          } else {
+            liveNodes.forEach((node) => {
+              const finalText = node.getAttribute('data-final') || '';
+              const parsed = parseMetricValue(finalText);
+              if (parsed) {
+                node.textContent = `${parsed.prefix}${(0).toFixed(parsed.decimals)}${parsed.suffix}`;
+              }
+            });
+
+            ScrollTrigger.create({
+              trigger: '.case-metrics',
+              start: 'top 86%',
+              once: true,
+              onEnter: () => {
+                if (countedProjectsRef.current.has(activeId)) return;
+                countedProjectsRef.current.add(activeId);
+
+                liveNodes.forEach((node) => {
+                  const finalText = node.getAttribute('data-final') || '';
+                  const parsed = parseMetricValue(finalText);
+                  if (!parsed) {
+                    node.textContent = finalText;
+                    return;
+                  }
+                  const counter = { val: 0 };
+                  gsap.to(counter, {
+                    val: parsed.target,
+                    duration: 1.2,
+                    ease: 'power2.out',
+                    onUpdate: () => {
+                      node.textContent = `${parsed.prefix}${counter.val.toFixed(parsed.decimals)}${parsed.suffix}`;
+                    },
+                    onComplete: () => {
+                      node.textContent = finalText;
+                    },
+                  });
+                });
+              },
+            });
+          }
+
+          // Bloques editoriales Problema / Resultado / Limitaciones
+          const editorialBlocks = gsap.utils.toArray('.case-editorial-block');
+          gsap.fromTo(
+            editorialBlocks,
+            {
+              x: (i) => (desktop ? (i % 2 === 0 ? -160 : 160) : 0),
+              y: desktop ? 0 : 80,
+              scale: 0.85,
+              opacity: 0,
+            },
+            {
+              x: 0,
+              y: 0,
+              scale: 1,
+              opacity: 1,
+              duration: 0.7,
+              stagger: 0.15,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: '.case-editorial-grid',
+                start: 'top 86%',
+                toggleActions: 'play none none reverse',
+              },
+            }
+          );
+
+          const rules = gsap.utils.toArray('.case-editorial-rule');
+          gsap.fromTo(
+            rules,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              transformOrigin: 'left center',
+              stagger: 0.1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '.case-editorial-grid',
+                start: 'top 92%',
+                end: 'top 54%',
+                scrub: 0.6,
+              },
+            }
+          );
+
+          gsap.fromTo(
+            '.case-limits-bar',
+            { scaleY: 0 },
+            {
+              scaleY: 1,
+              transformOrigin: 'top center',
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '.case-editorial-block.is-limits',
+                start: 'top 92%',
+                end: 'top 58%',
+                scrub: 0.6,
+              },
+            }
+          );
+        }
+      );
 
       ScrollTrigger.refresh();
       return () => mm.revert();
@@ -171,15 +322,22 @@ export function TrabajoSection() {
     setActiveStepIndex(0);
   };
 
-  const handleIndexKeyDown = (event, index) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  const handleTabKeyDown = (event, index) => {
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (index + 1) % PROYECTOS.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + PROYECTOS.length) % PROYECTOS.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = PROYECTOS.length - 1;
+    }
+    if (nextIndex === null) return;
     event.preventDefault();
-    const delta = event.key === 'ArrowDown' ? 1 : -1;
-    const nextIndex = (index + delta + PROYECTOS.length) % PROYECTOS.length;
     const nextProject = PROYECTOS[nextIndex];
     handleSelectProject(nextProject.id);
-    const nextButton = document.getElementById(`tab-${nextProject.id}`);
-    nextButton?.focus();
+    document.getElementById(`tab-${nextProject.id}`)?.focus();
   };
 
   const handleStepSeek = (index, seconds) => {
@@ -189,7 +347,7 @@ export function TrabajoSection() {
       try {
         vid.currentTime = seconds;
       } catch {
-        // Ignora si los metadatos de video aún no están listos
+        // Ignora si los metadatos de video aun no estan listos
       }
     }
   };
@@ -209,60 +367,31 @@ export function TrabajoSection() {
           </h2>
           <p className="band-lead">
             Dos casos reales seleccionados para mostrar ambos frentes del grupo: percepción 3D
-            en simulación y análisis topográfico e hidrológico. Elige un proyecto del índice para
-            revisar su video, método, cifras y limitaciones.
+            en simulación y análisis topográfico e hidrológico. Cambia de pestaña para revisar
+            el video, el método, las cifras y las limitaciones de cada proyecto.
           </p>
         </div>
 
-        <div
-          className="work-index-wrap"
-          onMouseLeave={() => setHoveredId(null)}
-        >
-          <span className="work-index-rule" aria-hidden="true" />
-          <div className="work-index" role="tablist" aria-label="Índice de proyectos">
-            {PROYECTOS.map((proyecto, index) => {
-              const isSelected = proyecto.id === activeProject.id;
-              return (
-                <button
-                  key={proyecto.id}
-                  id={`tab-${proyecto.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  aria-controls={`panel-${proyecto.id}`}
-                  className={`work-index-row${isSelected ? ' is-selected' : ''}`}
-                  onClick={() => handleSelectProject(proyecto.id)}
-                  onMouseEnter={() => setHoveredId(proyecto.id)}
-                  onFocus={() => setHoveredId(proyecto.id)}
-                  onBlur={() => setHoveredId(null)}
-                  onKeyDown={(event) => handleIndexKeyDown(event, index)}
-                >
-                  <span className="work-index-name">{proyecto.nombre}</span>
-                  <span className="work-index-detail">
-                    <span className="work-index-scope">{proyecto.ambito}</span>
-                    <span className="work-index-state">
-                      {isSelected ? 'Abierto abajo' : proyecto.estado}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            className={`work-hover-preview${previewProject ? ' is-visible' : ''}`}
-            aria-hidden="true"
-          >
-            {previewProject && (
-              <img
-                src={previewProject.poster}
-                alt=""
-                width="640"
-                height="360"
-                decoding="async"
-              />
-            )}
-          </div>
+        <div className="work-tabs" role="tablist" aria-label="Proyectos">
+          {PROYECTOS.map((proyecto, index) => {
+            const isSelected = proyecto.id === activeProject.id;
+            return (
+              <button
+                key={proyecto.id}
+                id={`tab-${proyecto.id}`}
+                type="button"
+                role="tab"
+                tabIndex={isSelected ? 0 : -1}
+                aria-selected={isSelected}
+                aria-controls={`panel-${proyecto.id}`}
+                className={`work-tab${isSelected ? ' is-active' : ''}`}
+                onClick={() => handleSelectProject(proyecto.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                {proyecto.nombre}
+              </button>
+            );
+          })}
         </div>
 
         <article
@@ -327,6 +456,7 @@ export function TrabajoSection() {
               <ol className="method-steps-list">
                 {activeProject.pasosMetodo.map((paso, idx) => {
                   const isCurrent = idx === activeStepIndex;
+                  const touchKey = `step-${activeProject.id}-${paso.id}`;
                   return (
                     <li
                       key={paso.id}
@@ -336,9 +466,12 @@ export function TrabajoSection() {
                       <span className="method-step-bar" aria-hidden="true" />
                       <button
                         type="button"
-                        className="method-step-trigger"
+                        className={`method-step-trigger lift-card is-light-lift${
+                          isTouched(touchKey) ? ' is-touched' : ''
+                        }`}
                         aria-current={isCurrent ? 'step' : undefined}
                         onClick={() => handleStepSeek(idx, paso.segundos)}
+                        {...getTouchProps(touchKey)}
                       >
                         <span className="method-step-head">
                           <span className="method-step-title">{paso.titulo}</span>
@@ -356,12 +489,30 @@ export function TrabajoSection() {
           <div className="case-metrics-wrap">
             <span className="case-metrics-rule" aria-hidden="true" />
             <dl className="case-metrics" aria-label={`Cifras verificadas de ${activeProject.nombre}`}>
-              {activeProject.metricas.map((metrica) => (
-                <div key={metrica.valor} className="case-metric-item">
-                  <dt className="case-metric-value">{metrica.valor}</dt>
-                  <dd className="case-metric-label">{metrica.etiqueta}</dd>
-                </div>
-              ))}
+              {activeProject.metricas.map((metrica) => {
+                const touchKey = `metric-${activeProject.id}-${metrica.valor}`;
+                return (
+                  <div key={`${activeProject.id}-${metrica.valor}`} className="case-metric-item">
+                    <div
+                      tabIndex={0}
+                      className={`case-metric-card lift-card is-light-lift${
+                        isTouched(touchKey) ? ' is-touched' : ''
+                      }`}
+                      {...getTouchProps(touchKey)}
+                    >
+                      <dt className="case-metric-value">
+                        <span className="metric-sizer" aria-hidden="true">
+                          {metrica.valor}
+                        </span>
+                        <span className="metric-live" data-final={metrica.valor}>
+                          {metrica.valor}
+                        </span>
+                      </dt>
+                      <dd className="case-metric-label">{metrica.etiqueta}</dd>
+                    </div>
+                  </div>
+                );
+              })}
             </dl>
           </div>
 

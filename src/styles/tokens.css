@@ -17,9 +17,27 @@
   /* Tipografía Archivo variable */
   --font-sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
+  /* Escala tipográfica estricta de cinco tamaños (escritorio) */
+  --fs-1: 14px;
+  --fs-2: 17px;
+  --fs-3: 24px;
+  --fs-4: 40px;
+  --fs-5: 64px;
+
   /* Margen izquierdo único compartido por logo, titulares y texto */
   --edge-left: clamp(20px, 7.5vw, 128px);
   --edge-right: clamp(20px, 6vw, 96px);
   --measure: 66ch;
   --header-height: 72px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    /* Escala tipográfica estricta de cinco tamaños (móvil) */
+    --fs-1: 14px;
+    --fs-2: 16px;
+    --fs-3: 20px;
+    --fs-4: 28px;
+    --fs-5: 36px;
+  }
 }

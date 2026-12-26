@@ -12,42 +12,6 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
-function viridis(t) {
-  const stops = [
-    [0.267, 0.005, 0.329],
-    [0.283, 0.141, 0.458],
-    [0.254, 0.265, 0.530],
-    [0.207, 0.372, 0.553],
-    [0.164, 0.471, 0.558],
-    [0.128, 0.567, 0.551],
-    [0.135, 0.659, 0.518],
-    [0.267, 0.749, 0.441],
-    [0.478, 0.821, 0.318],
-    [0.741, 0.873, 0.150],
-    [0.993, 0.906, 0.144],
-  ];
-  const u = clamp01(t) * (stops.length - 1);
-  const idx = Math.min(stops.length - 2, Math.floor(u));
-  const f = u - idx;
-  return [
-    lerp(stops[idx][0], stops[idx + 1][0], f),
-    lerp(stops[idx][1], stops[idx + 1][1], f),
-    lerp(stops[idx][2], stops[idx + 1][2], f),
-  ];
-}
-
-function riskToRgb(r, cls) {
-  if (cls === 0 && r <= 0.35) {
-    // Suelo seguro en #2EE59D
-    return [0.180, 0.898, 0.616];
-  }
-  if (r <= 0.55) {
-    const k = clamp01((r - 0.35) / 0.20);
-    return [0.96, 0.65 - k * 0.32, 0.08];
-  }
-  return [0.94, 0.24, 0.22];
-}
-
 export function createTlaquepaqueDescent({
   container,
   buffer,
@@ -55,6 +19,7 @@ export function createTlaquepaqueDescent({
   isMobile,
   onReady,
   onContextLost,
+  onDetectionsFrame,
 }) {
   const renderer = new THREE.WebGLRenderer({
     antialias: !isMobile,
@@ -83,7 +48,7 @@ export function createTlaquepaqueDescent({
 
   const camera = new THREE.PerspectiveCamera(42, width / height, 0.2, 320);
 
-  // Decodifica los 4 canales reales de Tlaquepaque (RGB, elevación Z, clase GPF, riesgo semántico)
+  // Decodifica la nube real de Tlaquepaque (solo color real y suelo/obstáculos; sin elevación)
   const totalPoints = meta.puntos;
   const pointCount = isMobile ? Math.min(12000, totalPoints) : totalPoints;
   const stride = meta.stride_bytes;
@@ -91,10 +56,9 @@ export function createTlaquepaqueDescent({
 
   const positions = new Float32Array(pointCount * 3);
   const colRgb = new Float32Array(pointCount * 3);
-  const colElev = new Float32Array(pointCount * 3);
   const colGpf = new Float32Array(pointCount * 3);
-  const colRisk = new Float32Array(pointCount * 3);
   const sizeBoost = new Float32Array(pointCount);
+  const pointSafe = new Uint8Array(pointCount);
 
   const [minX, maxX] = meta.bounds.x;
   const [minY, maxY] = meta.bounds.y;
@@ -102,9 +66,10 @@ export function createTlaquepaqueDescent({
   const spanX = maxX - minX;
   const spanY = maxY - minY;
   const spanZ = maxZ - minZ;
-  const zLow = meta.z_p2_m ?? minZ;
-  const zHigh = meta.z_p98_m ?? maxZ;
-  const zSpan = Math.max(0.01, zHigh - zLow);
+
+  // Malla espacial XZ (1.2 m por celda) para raycasting limitado sin recorrer toda la nube
+  const cellSize = 1.2;
+  const spatialGrid = new Map();
 
   for (let i = 0; i < pointCount; i += 1) {
     const off = i * stride;
@@ -113,62 +78,59 @@ export function createTlaquepaqueDescent({
     const z = minZ + (view.getUint16(off + 4, true) / 65535) * spanZ;
 
     // Sistema Three.js (Y hacia arriba): (x, z, -y)
-    positions[i * 3] = x;
-    positions[i * 3 + 1] = z;
-    positions[i * 3 + 2] = -y;
+    const tx = x;
+    const ty = z;
+    const tz = -y;
+    positions[i * 3] = tx;
+    positions[i * 3 + 1] = ty;
+    positions[i * 3 + 2] = tz;
 
     colRgb[i * 3] = view.getUint8(off + 6) / 255;
     colRgb[i * 3 + 1] = view.getUint8(off + 7) / 255;
     colRgb[i * 3 + 2] = view.getUint8(off + 8) / 255;
 
-    const ev = viridis((z - zLow) / zSpan);
-    colElev[i * 3] = ev[0];
-    colElev[i * 3 + 1] = ev[1];
-    colElev[i * 3 + 2] = ev[2];
-
     const flags = view.getUint8(off + 9);
     const cls = flags & 3;
     const risk = ((flags >> 2) & 63) / 63;
+    const isSafe = cls === 0 && risk <= 0.35;
+    pointSafe[i] = isSafe ? 1 : 0;
 
     if (cls === 2) {
-      // Irregularidades 3-sigma
       colGpf[i * 3] = 0.91;
       colGpf[i * 3 + 1] = 0.47;
       colGpf[i * 3 + 2] = 0.65;
       sizeBoost[i] = 1.45;
     } else if (cls === 1) {
-      // Obstáculos elevados 3D
       colGpf[i * 3] = 0.92;
       colGpf[i * 3 + 1] = 0.43;
       colGpf[i * 3 + 2] = 0.12;
       sizeBoost[i] = 1.05;
     } else {
-      // Suelo firme en verde #2EE59D
       colGpf[i * 3] = 0.180;
       colGpf[i * 3 + 1] = 0.898;
       colGpf[i * 3 + 2] = 0.616;
       sizeBoost[i] = 0.96;
     }
 
-    const rk = riskToRgb(risk, cls);
-    colRisk[i * 3] = rk[0];
-    colRisk[i * 3 + 1] = rk[1];
-    colRisk[i * 3 + 2] = rk[2];
+    const gx = Math.floor(tx / cellSize);
+    const gz = Math.floor(tz / cellSize);
+    const key = `${gx},${gz}`;
+    let bucket = spatialGrid.get(key);
+    if (!bucket) {
+      bucket = [];
+      spatialGrid.set(key, bucket);
+    }
+    bucket.push(i);
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('aColRgb', new THREE.BufferAttribute(colRgb, 3));
-  geometry.setAttribute('aColElev', new THREE.BufferAttribute(colElev, 3));
   geometry.setAttribute('aColGpf', new THREE.BufferAttribute(colGpf, 3));
-  geometry.setAttribute('aColRisk', new THREE.BufferAttribute(colRisk, 3));
   geometry.setAttribute('aBoost', new THREE.BufferAttribute(sizeBoost, 1));
 
   const uniforms = {
-    uWrgb: { value: 1.0 },
-    uWelev: { value: 0.0 },
     uWgpf: { value: 0.0 },
-    uWrisk: { value: 0.0 },
     uBaseSize: { value: isMobile ? 210.0 : 250.0 },
     uPixelRatio: { value: renderer.getPixelRatio() },
   };
@@ -177,22 +139,16 @@ export function createTlaquepaqueDescent({
     uniforms,
     vertexShader: `
       attribute vec3 aColRgb;
-      attribute vec3 aColElev;
       attribute vec3 aColGpf;
-      attribute vec3 aColRisk;
       attribute float aBoost;
-      uniform float uWrgb;
-      uniform float uWelev;
       uniform float uWgpf;
-      uniform float uWrisk;
       uniform float uBaseSize;
       uniform float uPixelRatio;
       varying vec3 vColor;
 
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        float wSum = max(0.0001, uWrgb + uWelev + uWgpf + uWrisk);
-        vColor = (aColRgb * uWrgb + aColElev * uWelev + aColGpf * uWgpf + aColRisk * uWrisk) / wSum;
+        vColor = mix(aColRgb, aColGpf, uWgpf);
         float boost = mix(1.0, aBoost, uWgpf);
         float dist = max(2.2, -mvPosition.z);
         gl_PointSize = clamp((uBaseSize * boost * uPixelRatio) / dist, 2.0, 12.0);
@@ -216,7 +172,7 @@ export function createTlaquepaqueDescent({
 
   scene.add(new THREE.Points(geometry, material));
 
-  // Huella de aterrizaje verificada en simulación (diámetro 2.4 m con margen, dron 1.2 m)
+  // Huella de aterrizaje verificada en simulación (momento 3)
   const candX = meta.candidato_xyz_m[0];
   const candY = meta.candidato_xyz_m[2];
   const candZ = -meta.candidato_xyz_m[1];
@@ -283,13 +239,212 @@ export function createTlaquepaqueDescent({
 
   scene.add(footprintGroup);
 
+  // Mira de aterrizaje interactiva (radio 1.2 m) en fase "suelo y obstáculos"
+  const reticleRadius = 1.2;
+  const reticleGroup = new THREE.Group();
+  reticleGroup.visible = false;
+
+  const reticleFillMat = new THREE.MeshBasicMaterial({
+    color: 0x2ee59d,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const reticleFillGeom = new THREE.CircleGeometry(reticleRadius, 64);
+  const reticleFillMesh = new THREE.Mesh(reticleFillGeom, reticleFillMat);
+  reticleFillMesh.rotation.x = -Math.PI / 2;
+  reticleFillMesh.position.y = 0.14;
+  reticleGroup.add(reticleFillMesh);
+
+  // Halo oscuro para contrastar el anillo verde sobre puntos verdes densos
+  const reticleHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x07090b,
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const reticleHaloGeom = new THREE.RingGeometry(
+    reticleRadius - 0.18,
+    reticleRadius + 0.18,
+    64
+  );
+  const reticleHaloMesh = new THREE.Mesh(reticleHaloGeom, reticleHaloMat);
+  reticleHaloMesh.rotation.x = -Math.PI / 2;
+  reticleHaloMesh.position.y = 0.17;
+  reticleGroup.add(reticleHaloMesh);
+
+  const reticleRingMat = new THREE.MeshBasicMaterial({
+    color: 0x2ee59d,
+    transparent: true,
+    opacity: 1.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const reticleRingGeom = new THREE.RingGeometry(
+    reticleRadius - 0.08,
+    reticleRadius + 0.07,
+    64
+  );
+  const reticleRingMesh = new THREE.Mesh(reticleRingGeom, reticleRingMat);
+  reticleRingMesh.rotation.x = -Math.PI / 2;
+  reticleRingMesh.position.y = 0.2;
+  reticleGroup.add(reticleRingMesh);
+
+  const reticleCenterMat = new THREE.MeshBasicMaterial({
+    color: 0xe9ecea,
+    transparent: true,
+    opacity: 0.94,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const reticleCenterGeom = new THREE.RingGeometry(0.11, 0.19, 32);
+  const reticleCenterMesh = new THREE.Mesh(reticleCenterGeom, reticleCenterMat);
+  reticleCenterMesh.rotation.x = -Math.PI / 2;
+  reticleCenterMesh.position.y = 0.22;
+  reticleGroup.add(reticleCenterMesh);
+
+  scene.add(reticleGroup);
+
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const rayHit = new THREE.Vector3();
+  const samplePoint = new THREE.Vector3();
+  const reticleTarget = new THREE.Vector3(candX, candY, candZ);
+  const reticleCurrent = new THREE.Vector3(candX, candY, candZ);
+  let reticleHasPointer = false;
+  let reticleSafe = true;
+
+  // Proyección 3D -> 2D de detecciones semánticas reales en momento "color real"
+  const rawDetections = Array.isArray(meta.detecciones) ? meta.detecciones : [];
+  const tempVec = new THREE.Vector3();
+
   let targetProgress = 0;
   let currentProgress = 0;
   let rafId = 0;
   let disposed = false;
 
+  function isReducedMotion() {
+    return (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function pickSurfaceLimited(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+
+    const ray = raycaster.ray;
+    let bestDistSq = Infinity;
+    let bestX = 0;
+    let bestY = 0;
+    let bestZ = 0;
+    let foundOnCloud = false;
+
+    // Marcha acotada a lo largo del rayo consultando solo celdas de la malla espacial XZ
+    const visited = new Set();
+    const minT = 2;
+    const maxT = 130;
+    const stepT = 1.6;
+    const maxRayDistSq = 1.15 * 1.15;
+
+    for (let t = minT; t <= maxT; t += stepT) {
+      const rx = ray.origin.x + ray.direction.x * t;
+      const ry = ray.origin.y + ray.direction.y * t;
+      const rz = ray.origin.z + ray.direction.z * t;
+
+      if (ry < minZ - 2.0 || ry > maxZ + 2.0) continue;
+      if (rx < minX - 2.0 || rx > maxX + 2.0 || rz < -maxY - 2.0 || rz > -minY + 2.0) continue;
+
+      const gx = Math.floor(rx / cellSize);
+      const gz = Math.floor(rz / cellSize);
+      const key = `${gx},${gz}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+
+      const bucket = spatialGrid.get(key);
+      if (!bucket) continue;
+
+      for (let b = 0; b < bucket.length; b += 1) {
+        const idx = bucket[b];
+        const px = positions[idx * 3];
+        const py = positions[idx * 3 + 1];
+        const pz = positions[idx * 3 + 2];
+        samplePoint.set(px, py, pz);
+        const dSq = ray.distanceSqToPoint(samplePoint);
+        if (dSq < maxRayDistSq && dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestX = px;
+          bestY = py;
+          bestZ = pz;
+          foundOnCloud = true;
+        }
+      }
+      if (foundOnCloud && bestDistSq < 0.35) break;
+    }
+
+    if (!foundOnCloud) {
+      if (!ray.intersectPlane(groundPlane, rayHit)) return;
+      bestX = rayHit.x;
+      bestY = 0;
+      bestZ = rayHit.z;
+    }
+
+    // Evalúa únicamente las 3x3 celdas alrededor del punto elegido (radio 1.2 m)
+    const cgx = Math.floor(bestX / cellSize);
+    const cgz = Math.floor(bestZ / cellSize);
+    const rSq = reticleRadius * reticleRadius;
+    let totalInRadius = 0;
+    let unsafeInRadius = 0;
+    let sumY = 0;
+
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        const bucket = spatialGrid.get(`${cgx + dx},${cgz + dz}`);
+        if (!bucket) continue;
+        for (let b = 0; b < bucket.length; b += 1) {
+          const idx = bucket[b];
+          const px = positions[idx * 3];
+          const pz = positions[idx * 3 + 2];
+          const ddx = px - bestX;
+          const ddz = pz - bestZ;
+          if (ddx * ddx + ddz * ddz <= rSq) {
+            totalInRadius += 1;
+            sumY += positions[idx * 3 + 1];
+            if (pointSafe[idx] === 0) {
+              unsafeInRadius += 1;
+            }
+          }
+        }
+      }
+    }
+
+    const minPts = isMobile ? 3 : 8;
+    const isSafe = totalInRadius >= minPts && unsafeInRadius === 0;
+    const surfaceY = totalInRadius > 0 ? sumY / totalInRadius : bestY;
+
+    reticleTarget.set(bestX, surfaceY, bestZ);
+    if (!reticleHasPointer || isReducedMotion()) {
+      reticleCurrent.copy(reticleTarget);
+    }
+    reticleHasPointer = true;
+    reticleSafe = isSafe;
+
+    const hex = isSafe ? 0x2ee59d : 0xf97316;
+    reticleRingMat.color.setHex(hex);
+    reticleFillMat.color.setHex(hex);
+
+    scheduleFrame();
+  }
+
   function computeCloseRadius() {
-    // Acerca la cámara para que la huella de 2.4 m ocupe ~1/3 del ancho del viewport
     const vFovRad = THREE.MathUtils.degToRad(camera.fov);
     const halfTanV = Math.tan(vFovRad / 2);
     const footprintDiameter = meta.radio_total_m * 2;
@@ -298,16 +453,88 @@ export function createTlaquepaqueDescent({
     return footprintDiameter / (2 * halfTanV * safeAspect * widthFraction);
   }
 
+  function emitDetections(p) {
+    if (typeof onDetectionsFrame !== 'function') return;
+
+    // Activas en "color real" tras salir el titular (0.18..0.44), desaparecen antes de la mira (0.45)
+    const active = p >= 0.17 && p <= 0.445;
+    if (!active || rawDetections.length === 0) {
+      onDetectionsFrame(null);
+      return;
+    }
+
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+    const mobileView = w < 768;
+    const subset = mobileView ? rawDetections.filter((d) => d.movil).slice(0, 2) : rawDetections.slice(0, 4);
+    const fadeOut = 1 - easeInOutCubic(clamp01((p - 0.39) / 0.055));
+
+    const projected = subset.map((det, idx) => {
+      const startP = mobileView ? 0.19 + idx * 0.065 : 0.18 + idx * 0.036;
+      const appear = easeInOutCubic(clamp01((p - startP) / 0.055));
+      const vis = appear * fadeOut;
+
+      const [cx3, cy3, cz3] = det.xyz_three;
+      const [hx, hy, hz] = det.half_size;
+
+      let minSx = Infinity;
+      let maxSx = -Infinity;
+      let minSy = Infinity;
+      let maxSy = -Infinity;
+      let anyInFront = false;
+
+      for (let sx = -1; sx <= 1; sx += 2) {
+        for (let sy = -1; sy <= 1; sy += 2) {
+          for (let sz = -1; sz <= 1; sz += 2) {
+            tempVec.set(cx3 + sx * hx, cy3 + sy * hy, cz3 + sz * hz).project(camera);
+            if (tempVec.z <= 1) anyInFront = true;
+            const px = (tempVec.x * 0.5 + 0.5) * w;
+            const py = (-tempVec.y * 0.5 + 0.5) * h;
+            if (px < minSx) minSx = px;
+            if (px > maxSx) maxSx = px;
+            if (py < minSy) minSy = py;
+            if (py > maxSy) maxSy = py;
+          }
+        }
+      }
+
+      tempVec.set(cx3, cy3, cz3).project(camera);
+      const ax = (tempVec.x * 0.5 + 0.5) * w;
+      const ay = (-tempVec.y * 0.5 + 0.5) * h;
+      const bw = Math.max(26, Math.min(180, maxSx - minSx));
+      const bh = Math.max(22, Math.min(130, maxSy - minSy));
+
+      const [ox, oy] = det.offset_px || [32, -28];
+      const lx = Math.max(24, Math.min(w - 138, ax + ox));
+      const ly = Math.max(88, Math.min(h - 150, ay + oy));
+
+      return {
+        id: det.id,
+        etiqueta: det.etiqueta,
+        isSafe: det.id === 'suelo_libre',
+        visible: anyInFront && vis > 0.02,
+        progress: appear,
+        opacity: vis,
+        ax,
+        ay,
+        bw,
+        bh,
+        lx,
+        ly,
+      };
+    });
+
+    onDetectionsFrame(projected);
+  }
+
   function renderForProgress(p) {
     const closeR = computeCloseRadius();
     const startTx = camera.aspect < 0.85 ? -1.0 : -7.0;
 
-    // 5 hitos de cámara ligados a las 4 fases + acercamiento final a la huella:
-    // 0.00 -> 0.28: Reconstrucción (cenital -> oblicua)
-    // 0.28 -> 0.48: Elevación (órbita lateral)
-    // 0.48 -> 0.66: Suelo y obstáculos
-    // 0.66 -> 0.84: Riesgo y aproximación a la plaza
-    // 0.84 -> 1.00: Acercamiento final (huella ~1/3 del ancho, centrada y despejada)
+    // 3 momentos limpios:
+    // 0.00 -> 0.44: Color real (cenital -> oblicua con detecciones 3D)
+    // 0.44 -> 0.74: Suelo y obstáculos (encuadre amplio para mira interactiva 1.2 m)
+    // 0.74 -> 1.00: Huella de aterrizaje (acercamiento final ~1/3 del ancho)
     let tx;
     let ty;
     let tz;
@@ -315,46 +542,30 @@ export function createTlaquepaqueDescent({
     let azimDeg;
     let radius;
 
-    if (p < 0.28) {
-      const k = easeInOutCubic(p / 0.28);
-      tx = lerp(startTx, -2.5, k);
-      ty = lerp(0.5, 2.6, k);
-      tz = lerp(2.0, 2.5, k);
+    if (p < 0.44) {
+      const k = easeInOutCubic(p / 0.44);
+      tx = lerp(startTx, -1.5, k);
+      ty = lerp(0.5, 2.4, k);
+      tz = lerp(2.0, 2.8, k);
       elevDeg = lerp(82, 34, k);
-      azimDeg = lerp(0, -24, k);
-      radius = lerp(camera.aspect < 0.85 ? 64 : 56, camera.aspect < 0.85 ? 56 : 48, k);
-    } else if (p < 0.48) {
-      const k = easeInOutCubic((p - 0.28) / 0.20);
-      tx = lerp(-2.5, -1.0, k);
-      ty = lerp(2.6, 3.2, k);
-      tz = lerp(2.5, 3.5, k);
-      elevDeg = lerp(34, 30, k);
-      azimDeg = lerp(-24, 20, k);
-      radius = lerp(camera.aspect < 0.85 ? 56 : 48, camera.aspect < 0.85 ? 54 : 46, k);
-    } else if (p < 0.66) {
-      const k = easeInOutCubic((p - 0.48) / 0.18);
-      tx = lerp(-1.0, candX * 0.45, k);
-      ty = lerp(3.2, 2.0, k);
-      tz = lerp(3.5, candZ * 0.52, k);
-      elevDeg = lerp(30, 35, k);
-      azimDeg = lerp(20, -10, k);
-      radius = lerp(camera.aspect < 0.85 ? 54 : 46, camera.aspect < 0.85 ? 46 : 38, k);
-    } else if (p < 0.84) {
-      const k = easeInOutCubic((p - 0.66) / 0.18);
-      tx = lerp(candX * 0.45, candX, k);
-      ty = lerp(2.0, candY + 0.4, k);
-      tz = lerp(candZ * 0.52, candZ, k);
-      elevDeg = lerp(35, 36, k);
-      azimDeg = lerp(-10, -22, k);
-      radius = lerp(camera.aspect < 0.85 ? 46 : 38, Math.max(closeR * 2.2, 18), k);
+      azimDeg = lerp(0, -22, k);
+      radius = lerp(camera.aspect < 0.85 ? 64 : 56, camera.aspect < 0.85 ? 52 : 44, k);
+    } else if (p < 0.74) {
+      const k = easeInOutCubic((p - 0.44) / 0.30);
+      tx = lerp(-1.5, candX * 0.5, k);
+      ty = lerp(2.4, 1.4, k);
+      tz = lerp(2.8, candZ * 0.55, k);
+      elevDeg = lerp(34, 38, k);
+      azimDeg = lerp(-22, -10, k);
+      radius = lerp(camera.aspect < 0.85 ? 52 : 44, camera.aspect < 0.85 ? 42 : 34, k);
     } else {
-      const k = easeInOutCubic((p - 0.84) / 0.16);
-      tx = candX;
-      ty = lerp(candY + 0.4, candY + 0.08, k);
-      tz = candZ;
-      elevDeg = lerp(36, 40, k);
-      azimDeg = lerp(-22, -16, k);
-      radius = lerp(Math.max(closeR * 2.2, 18), closeR, k);
+      const k = easeInOutCubic((p - 0.74) / 0.26);
+      tx = lerp(candX * 0.5, candX, k);
+      ty = lerp(1.4, candY + 0.08, k);
+      tz = lerp(candZ * 0.55, candZ, k);
+      elevDeg = lerp(38, 40, k);
+      azimDeg = lerp(-10, -16, k);
+      radius = lerp(camera.aspect < 0.85 ? 42 : 34, closeR, k);
     }
 
     const er = THREE.MathUtils.degToRad(elevDeg);
@@ -366,49 +577,85 @@ export function createTlaquepaqueDescent({
       tz + radius * Math.cos(er) * Math.cos(ar)
     );
     camera.lookAt(tx, ty, tz);
+    camera.updateMatrixWorld();
 
-    // Mezcla suave entre los 4 modos reales de color
-    const tElevIn = easeInOutCubic(clamp01((p - 0.25) / 0.08));
-    const tGpfIn = easeInOutCubic(clamp01((p - 0.45) / 0.08));
-    const tRiskIn = easeInOutCubic(clamp01((p - 0.63) / 0.08));
-    const tFinalRgb = easeInOutCubic(clamp01((p - 0.84) / 0.12));
+    // Transición suave entre Color real (0) -> Suelo y obstáculos (1) -> Huella (0.35)
+    const gpfIn = easeInOutCubic(clamp01((p - 0.40) / 0.10));
+    const gpfOut = easeInOutCubic(clamp01((p - 0.74) / 0.16));
+    uniforms.uWgpf.value = gpfIn * (1 - gpfOut * 0.65);
+    uniforms.uBaseSize.value = lerp(
+      isMobile ? 210 : 250,
+      isMobile ? 115 : 105,
+      easeInOutCubic(clamp01((p - 0.70) / 0.30))
+    );
 
-    uniforms.uWrgb.value = (1 - tElevIn) + tFinalRgb * 0.62;
-    uniforms.uWelev.value = tElevIn * (1 - tGpfIn);
-    uniforms.uWgpf.value = tGpfIn * (1 - tRiskIn);
-    uniforms.uWrisk.value = tRiskIn * (1 - tFinalRgb * 0.62);
-    uniforms.uBaseSize.value = lerp(isMobile ? 210 : 250, isMobile ? 115 : 105, easeInOutCubic(clamp01((p - 0.72) / 0.28)));
-
-    const fpVis = easeInOutCubic(clamp01((p - 0.74) / 0.16));
+    // Huella verificada (momento 3)
+    const fpVis = easeInOutCubic(clamp01((p - 0.72) / 0.14));
     fillMat.opacity = fpVis * 0.26;
     outerMat.opacity = fpVis * 0.96;
     innerMat.opacity = fpVis * 0.90;
     footprintGroup.visible = fpVis > 0.01;
 
+    // Mira interactiva (solo durante fase suelo y obstáculos: 0.45..0.74)
+    const reticlePhase = p >= 0.44 && p <= 0.75;
+    reticleGroup.visible = reticlePhase && reticleHasPointer;
+    if (reticleGroup.visible) {
+      reticleGroup.position.copy(reticleCurrent);
+    }
+
     renderer.render(scene, camera);
+    emitDetections(p);
   }
 
   function step() {
     rafId = 0;
     if (disposed) return;
 
-    const delta = targetProgress - currentProgress;
-    if (Math.abs(delta) < 0.0008) {
+    const deltaP = targetProgress - currentProgress;
+    let keepGoing = false;
+
+    if (Math.abs(deltaP) >= 0.0008) {
+      currentProgress += deltaP * 0.2;
+      keepGoing = true;
+    } else {
       currentProgress = targetProgress;
-      renderForProgress(currentProgress);
-      return;
     }
 
-    currentProgress += delta * 0.18;
+    if (reticleHasPointer) {
+      const distReticle = reticleCurrent.distanceTo(reticleTarget);
+      if (isReducedMotion() || distReticle < 0.01) {
+        reticleCurrent.copy(reticleTarget);
+      } else {
+        reticleCurrent.lerp(reticleTarget, 0.18);
+        keepGoing = true;
+      }
+    }
+
     renderForProgress(currentProgress);
-    rafId = requestAnimationFrame(step);
+    if (keepGoing) {
+      rafId = requestAnimationFrame(step);
+    }
+  }
+
+  function scheduleFrame() {
+    if (!rafId && !disposed) {
+      rafId = requestAnimationFrame(step);
+    }
   }
 
   function setProgress(next) {
     targetProgress = clamp01(next);
-    if (!rafId && !disposed) {
-      rafId = requestAnimationFrame(step);
-    }
+    scheduleFrame();
+  }
+
+  function setPointer(clientX, clientY) {
+    if (currentProgress < 0.44 || currentProgress > 0.75) return;
+    pickSurfaceLimited(clientX, clientY);
+  }
+
+  function clearPointer() {
+    reticleHasPointer = false;
+    scheduleFrame();
   }
 
   function resize() {
@@ -443,6 +690,14 @@ export function createTlaquepaqueDescent({
     outerMat.dispose();
     innerGeom.dispose();
     innerMat.dispose();
+    reticleHaloGeom.dispose();
+    reticleHaloMat.dispose();
+    reticleRingGeom.dispose();
+    reticleRingMat.dispose();
+    reticleFillGeom.dispose();
+    reticleFillMat.dispose();
+    reticleCenterGeom.dispose();
+    reticleCenterMat.dispose();
     renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
     renderer.dispose();
     if (renderer.domElement.parentNode === container) {
@@ -452,7 +707,10 @@ export function createTlaquepaqueDescent({
 
   return {
     setProgress,
+    setPointer,
+    clearPointer,
     resize,
     dispose,
+    getReticleSafe: () => reticleSafe,
   };
 }

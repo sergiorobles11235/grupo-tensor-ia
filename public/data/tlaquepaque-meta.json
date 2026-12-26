@@ -19,8 +19,6 @@
       17.58
     ]
   },
-  "z_p2_m": -0.37,
-  "z_p98_m": 15.94,
   "candidato_xyz_m": [
     0.576,
     -14.794,
@@ -36,5 +34,88 @@
   "radio_total_m": 1.2,
   "theta_local_deg": 3.33,
   "clearance_m": 1.14,
-  "r_max_fp": 0
+  "r_max_fp": 0,
+  "detecciones_fuente": "Segmentación semántica real cuadro 180 (Tlaquepaque)",
+  "detecciones": [
+    {
+      "id": "vehiculo",
+      "etiqueta": "vehículo",
+      "movil": true,
+      "puntos": 110,
+      "xyz_three": [
+        4.88,
+        0.98,
+        -2.46
+      ],
+      "half_size": [
+        1.69,
+        0.69,
+        0.63
+      ],
+      "offset_px": [
+        -96,
+        -54
+      ]
+    },
+    {
+      "id": "vegetacion",
+      "etiqueta": "vegetación",
+      "movil": false,
+      "puntos": 397,
+      "xyz_three": [
+        16.31,
+        8.28,
+        -7.05
+      ],
+      "half_size": [
+        1.54,
+        0.75,
+        1.32
+      ],
+      "offset_px": [
+        -68,
+        -28
+      ]
+    },
+    {
+      "id": "techo",
+      "etiqueta": "techo",
+      "movil": false,
+      "puntos": 1581,
+      "xyz_three": [
+        -16.22,
+        12.96,
+        8.51
+      ],
+      "half_size": [
+        3.96,
+        0.96,
+        1.41
+      ],
+      "offset_px": [
+        -42,
+        -96
+      ]
+    },
+    {
+      "id": "suelo_libre",
+      "etiqueta": "suelo libre",
+      "movil": true,
+      "puntos": 1380,
+      "xyz_three": [
+        4.395,
+        -0.27,
+        4.93
+      ],
+      "half_size": [
+        1.6,
+        0.25,
+        1.6
+      ],
+      "offset_px": [
+        -118,
+        -34
+      ]
+    }
+  ]
 }

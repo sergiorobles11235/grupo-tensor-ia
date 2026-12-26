@@ -40,10 +40,11 @@ export const EQUIPO = [
     nombre: 'Erick Campa Velázquez',
     siglas: 'EC',
     acento: 'blue',
-    frase: 'Físico enfocado en ingeniería de sistemas e investigación aplicada.',
-    foto: null,
-    github: '',
-    linkedin: '',
+    frase:
+      'Físico y estudiante de maestría en robótica en el CIMAT, enfocado en robótica autónoma, simulación numérica e IA aplicada.',
+    foto: './media/erick-campa.jpg',
+    github: 'https://github.com/wTHE-HUNTERw',
+    linkedin: 'https://www.linkedin.com/in/erick-campa-velazquez-80b8ba17a/',
   },
   {
     nombre: 'Sergio Bernardo Robles Delgado',
@@ -59,10 +60,10 @@ export const EQUIPO = [
     siglas: 'MS',
     acento: 'orange',
     frase:
-      'Ingeniero mecatrónico y doctor por el CIMAT, enfocado en arquitectura de software e investigación aplicada.',
-    foto: null,
+      'Ingeniero mecatrónico, doctor en Inteligencia Artificial por la UdeG e investigador posdoctoral en el CIMAT.',
+    foto: './media/miguel-soriano.jpg',
     github: '',
-    linkedin: '',
+    linkedin: 'https://www.linkedin.com/in/miguel-soriano-1772a2307/',
   },
 ];
 

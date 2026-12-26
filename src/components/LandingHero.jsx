@@ -60,7 +60,7 @@ export function LandingHero() {
   const [sceneReady, setSceneReady] = useState(false);
   const [openingHidden, setOpeningHidden] = useState(false);
   const [displayedMoment, setDisplayedMoment] = useState(-1);
-  const [heightRange, setHeightRange] = useState({ p2: -0.26, p98: 16.02 });
+  const [loadedPoints, setLoadedPoints] = useState(34000);
   const displayedMomentRef = useRef(-1);
   const targetMomentRef = useRef(-1);
   const momentTweenRef = useRef(null);
@@ -296,21 +296,18 @@ export function LandingHero() {
           import('../scene/sharedRenderer.js'),
         ]);
 
-        const { buffer, meta } = await loadTlaquepaqueAssets();
+        const mobileViewport = window.innerWidth < 768;
+        const { buffer, meta, isHd } = await loadTlaquepaqueAssets(mobileViewport);
         if (cancelled || !canvasHostRef.current) return;
 
-        if (meta.altura_suelo_m) {
-          setHeightRange({
-            p2: meta.altura_suelo_m.p2,
-            p98: meta.altura_suelo_m.p98,
-          });
-        }
+        setLoadedPoints(isHd && meta.hd ? meta.hd.puntos : meta.puntos);
 
         const instance = createTlaquepaqueDescent({
           container: canvasHostRef.current,
           buffer,
           meta,
-          isMobile: window.innerWidth < 768,
+          isHd,
+          isMobile: mobileViewport,
           onReady: () => {
             if (!cancelled) {
               setSceneReady(true);
@@ -390,7 +387,7 @@ export function LandingHero() {
   };
 
   const activeMoment = displayedMoment >= 0 ? MOMENTS[displayedMoment] : null;
-  const midHeight = ((heightRange.p2 + heightRange.p98) / 2).toFixed(1);
+  const formattedPoints = loadedPoints.toLocaleString('en-US');
 
   return (
     <section
@@ -426,7 +423,7 @@ export function LandingHero() {
 
         <div className={`frame landing-opening${openingHidden ? ' is-hidden' : ''}`}>
           <h1 id="hero-title" className="landing-title">
-            Con una sola cámara, reconstruimos una calle en 3D y analizamos el terreno
+            Con una sola cámara, reconstruimos una calle en 3D y buscamos dónde aterrizar
           </h1>
           <p className="landing-subtitle">
             Grupo TensorIA. Investigación aplicada y consultoría de ingeniería en IA.
@@ -519,15 +516,19 @@ export function LandingHero() {
           <div className="landing-moment-dock" aria-live="polite">
             <div ref={momentCardRef} className="landing-moment-card">
               <p className="landing-moment-title">{activeMoment.titulo}</p>
-              <p className="landing-moment-text">{activeMoment.texto}</p>
+              <p className="landing-moment-text">
+                {activeMoment.id === 'color-real'
+                  ? `Nube real de ${formattedPoints} puntos reconstruida desde una sola cámara RGB a altitud emulada de 35 m.`
+                  : 'Elevación sobre el plano del suelo de 0 a 4 m en escala Viridis; todo lo más alto se marca en amarillo. Mueve el cursor o toca la nube para probar la mira.'}
+              </p>
 
               {activeMoment.showLegend && (
-                <div className="viridis-legend" aria-label="Escala de altura sobre el suelo en metros">
+                <div className="viridis-legend" aria-label="Escala de altura sobre el suelo de 0 a 4 metros o más">
                   <div className="viridis-bar" />
                   <div className="viridis-ticks">
-                    <span>{heightRange.p2.toFixed(1)} m</span>
-                    <span>{midHeight} m</span>
-                    <span>{heightRange.p98.toFixed(1)} m</span>
+                    <span>0 m</span>
+                    <span>2 m</span>
+                    <span>4 m o más</span>
                   </div>
                 </div>
               )}

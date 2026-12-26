@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 let sharedRenderer = null;
-let sharedAssetsPromise = null;
+const sharedAssetsByTier = new Map();
 let activeSlotId = null;
-let contextLostListeners = new Set();
+const contextLostListeners = new Set();
 const slots = new Map();
 
 function ensureRenderer(isMobile) {
@@ -34,25 +34,32 @@ function ensureRenderer(isMobile) {
   return sharedRenderer;
 }
 
-export function loadTlaquepaqueAssets() {
-  if (!sharedAssetsPromise) {
-    sharedAssetsPromise = Promise.all([
-      fetch('./data/tlaquepaque-cloud.bin'),
-      fetch('./data/tlaquepaque-meta.json'),
-    ])
-      .then(async ([binRes, metaRes]) => {
-        if (!binRes.ok || !metaRes.ok) {
+// Carga 250,000 puntos reales en escritorio (hd) y 34,000 en movil (sd) sin duplicar descargas
+export function loadTlaquepaqueAssets(isMobile = false) {
+  const tier = isMobile ? 'sd' : 'hd';
+  if (!sharedAssetsByTier.has(tier)) {
+    const promise = fetch('./data/tlaquepaque-meta.json')
+      .then(async (metaRes) => {
+        if (!metaRes.ok) {
+          throw new Error('No se pudieron cargar los metadatos de la nube.');
+        }
+        const meta = await metaRes.json();
+        const useHd = !isMobile && Boolean(meta.hd && meta.hd.archivo);
+        const binUrl = useHd ? meta.hd.archivo : './data/tlaquepaque-cloud.bin';
+        const binRes = await fetch(binUrl);
+        if (!binRes.ok) {
           throw new Error('No se pudo cargar la nube de puntos de Tlaquepaque.');
         }
-        const [buffer, meta] = await Promise.all([binRes.arrayBuffer(), metaRes.json()]);
-        return { buffer, meta };
+        const buffer = await binRes.arrayBuffer();
+        return { buffer, meta, isHd: useHd };
       })
       .catch((err) => {
-        sharedAssetsPromise = null;
+        sharedAssetsByTier.delete(tier);
         throw err;
       });
+    sharedAssetsByTier.set(tier, promise);
   }
-  return sharedAssetsPromise;
+  return sharedAssetsByTier.get(tier);
 }
 
 export function registerSharedSlot({ id, container, isMobile, onResize, onContextLost }) {

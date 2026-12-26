@@ -15,10 +15,6 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);
 }
 
-function easeInCubic(t) {
-  return t * t * t;
-}
-
 function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
@@ -148,6 +144,7 @@ export function createContactoDroneScene({
   container,
   buffer,
   meta,
+  isHd,
   isMobile,
   onReady,
   onContextLost,
@@ -159,7 +156,7 @@ export function createContactoDroneScene({
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07090b);
-  scene.fog = new THREE.FogExp2(0x07090b, 0.0046);
+  scene.fog = new THREE.FogExp2(0x07090b, 0.0044);
 
   const ambientLight = new THREE.AmbientLight(0xdce6e4, 1.4);
   scene.add(ambientLight);
@@ -170,18 +167,19 @@ export function createContactoDroneScene({
   rimLight.position.set(-12, 8, -10);
   scene.add(rimLight);
 
-  // Decodifica la nube real de Tlaquepaque en Viridis (menos puntos en movil)
-  const totalPoints = meta.puntos;
-  const pointCount = isMobile ? Math.min(11000, totalPoints) : totalPoints;
-  const stride = meta.stride_bytes;
+  // Reutiliza 250,000 puntos reales en escritorio y 34,000 en movil
+  const spec = isHd && meta.hd ? meta.hd : meta;
+  const totalPoints = spec.puntos;
+  const pointCount = isMobile ? Math.min(34000, totalPoints) : totalPoints;
+  const stride = spec.stride_bytes;
   const view = new DataView(buffer);
 
   const positions = new Float32Array(pointCount * 3);
   const seeds = new Float32Array(pointCount);
 
-  const [minX, maxX] = meta.bounds.x;
-  const [minY, maxY] = meta.bounds.y;
-  const [minZ, maxZ] = meta.bounds.z;
+  const [minX, maxX] = spec.bounds.x;
+  const [minY, maxY] = spec.bounds.y;
+  const [minZ, maxZ] = spec.bounds.z;
   const spanX = maxX - minX;
   const spanY = maxY - minY;
   const spanZ = maxZ - minZ;
@@ -212,23 +210,26 @@ export function createContactoDroneScene({
 
   const planeNorm = meta.plano_suelo_three?.normal || [0, 1, 0];
   const planeOff = meta.plano_suelo_three?.offset ?? 0;
-  const hP2 = meta.altura_suelo_m?.p2 ?? -0.26;
-  const hP98 = meta.altura_suelo_m?.p98 ?? 16.02;
+
+  const basePointSize = isHd ? 142.0 : 210.0;
+  const maxPointPx = isHd ? 6.5 : 11.0;
 
   const uniforms = {
     uCandXZ: { value: new THREE.Vector2(candX, candZ) },
-    uDronePos: { value: new THREE.Vector3(candX, candY + 10.0, candZ) },
+    uDronePos: { value: new THREE.Vector3(candX, candY + 5.2, candZ) },
     uGroundNormal: { value: new THREE.Vector3(planeNorm[0], planeNorm[1], planeNorm[2]).normalize() },
     uGroundOffset: { value: planeOff },
-    uHp2: { value: hP2 },
-    uHp98: { value: hP98 },
+    uHMax: { value: 4.0 },
     uWashStrength: { value: 0.0 },
+    uWaveRadius: { value: -2.0 },
+    uWaveActive: { value: 0.0 },
     uFade: { value: 0.0 },
-    uBaseSize: { value: isMobile ? 200.0 : 245.0 },
+    uBaseSize: { value: basePointSize },
+    uMaxSize: { value: maxPointPx },
     uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2) },
   };
 
-  // Shader Viridis (0.2..1.0) con empuje de helices y desvanecimiento suave hacia fondo oscuro
+  // Shader: Viridis 0..4 m -> onda verde que ilumina los puntos a su paso -> desvanecimiento
   const cloudMat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -237,11 +238,13 @@ export function createContactoDroneScene({
       uniform vec3 uDronePos;
       uniform vec3 uGroundNormal;
       uniform float uGroundOffset;
-      uniform float uHp2;
-      uniform float uHp98;
+      uniform float uHMax;
       uniform float uWashStrength;
+      uniform float uWaveRadius;
+      uniform float uWaveActive;
       uniform float uFade;
       uniform float uBaseSize;
+      uniform float uMaxSize;
       uniform float uPixelRatio;
       varying vec3 vColor;
       varying float vAlpha;
@@ -251,12 +254,12 @@ export function createContactoDroneScene({
       void main() {
         vec3 pos = position;
 
-        // Altura real sobre el plano del suelo en Viridis (tramo 0.2..1.0)
+        // Viridis 0..4 m sobre el suelo (igual que en la portada; >= 4 m en amarillo)
         float h = dot(pos, uGroundNormal) - uGroundOffset;
-        float hNorm = clamp((h - uHp2) / max(0.001, uHp98 - uHp2), 0.0, 1.0);
+        float hNorm = clamp(h / max(0.001, uHMax), 0.0, 1.0);
         vec3 colViridis = viridisRange(hNorm);
 
-        // Empuje radial bajo las helices durante aterrizaje y despegue
+        // Empuje radial bajo las helices durante el descenso
         vec2 droneDelta = pos.xz - uDronePos.xz;
         float droneDist = length(droneDelta);
         float droneAlt = max(0.0, uDronePos.y - pos.y);
@@ -266,25 +269,32 @@ export function createContactoDroneScene({
           pos.xz += dir * wash * smoothstep(0.05, 0.55, droneDist) * 1.25;
         }
 
-        // Desvanecimiento gradual desde los bordes hacia el centro al aterrizar
+        // Onda verde que sale de la huella e ilumina los puntos a su paso
         float dist = length(pos.xz - uCandXZ);
+        float waveBand = uWaveActive * exp(-pow((dist - uWaveRadius) / 1.9, 2.0));
+        float waveGlow = uWaveActive * smoothstep(uWaveRadius + 1.8, uWaveRadius - 1.2, dist) * 0.24;
+
+        // Desvanecimiento despues del paso de la onda
         float edgeNorm = clamp(dist / 36.0, 0.0, 1.0);
         float front = 1.08 - uFade * 1.25;
         float dissolve = smoothstep(front - 0.18, front + 0.16, edgeNorm + (aSeed - 0.5) * 0.14);
         float activeFade = clamp(dissolve * uFade, 0.0, 1.0);
 
-        pos.y += activeFade * (0.9 + aSeed * 4.2);
+        pos.y += activeFade * (0.9 + aSeed * 4.2) + waveBand * 0.36;
 
-        float keepSparse = step(0.94, aSeed) * (1.0 - smoothstep(10.0, 26.0, dist));
+        float keepSparse = step(0.95, aSeed) * (1.0 - smoothstep(10.0, 26.0, dist));
         vAlpha = mix(1.0, mix(0.0, 0.16, keepSparse), activeFade);
+        vAlpha = clamp(vAlpha + waveBand * 0.65, 0.0, 1.0);
 
         float luma = dot(colViridis, vec3(0.299, 0.587, 0.114));
-        vColor = mix(colViridis, vec3(luma * 0.55, luma * 0.65, luma * 0.72), activeFade * 0.75);
+        vec3 baseCol = mix(colViridis, vec3(luma * 0.55, luma * 0.65, luma * 0.72), activeFade * 0.75);
+        vec3 emerald = vec3(0.18, 0.96, 0.65);
+        vColor = mix(baseCol, emerald, clamp(waveBand * 0.95 + waveGlow * (1.0 - activeFade), 0.0, 0.96));
 
         vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
         float distCam = max(2.0, -mvPosition.z);
-        float sizeScale = mix(1.0, 0.72, activeFade);
-        gl_PointSize = clamp((uBaseSize * sizeScale * uPixelRatio) / distCam, 1.8, 12.0);
+        float sizeScale = mix(1.0, 0.72, activeFade) + waveBand * 0.35;
+        gl_PointSize = clamp((uBaseSize * sizeScale * uPixelRatio) / distCam, 1.65, uMaxSize * uPixelRatio);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -297,7 +307,7 @@ export function createContactoDroneScene({
         vec2 c = gl_PointCoord - vec2(0.5);
         float d = length(c);
         if (d > 0.5) discard;
-        float shade = 1.0 - smoothstep(0.30, 0.50, d) * 0.2;
+        float shade = 1.0 - smoothstep(0.32, 0.50, d) * 0.16;
         gl_FragColor = vec4(vColor * shade, vAlpha);
       }
     `,
@@ -308,25 +318,52 @@ export function createContactoDroneScene({
 
   scene.add(new THREE.Points(cloudGeom, cloudMat));
 
-  // Aro de aterrizaje discreto sobre el suelo
+  // Huella y onda verde expansiva que recorre toda la nube al aterrizar
   const padGroup = new THREE.Group();
   padGroup.position.set(candX, candY + 0.05, candZ);
 
   const targetRingMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+    color: 0x2ee59d,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.92,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
   const targetRingGeom = new THREE.RingGeometry(
-    meta.radio_total_m - 0.06,
-    meta.radio_total_m + 0.05,
+    meta.radio_total_m - 0.07,
+    meta.radio_total_m + 0.06,
     64
   );
   const targetRingMesh = new THREE.Mesh(targetRingGeom, targetRingMat);
   targetRingMesh.rotation.x = -Math.PI / 2;
   padGroup.add(targetRingMesh);
+
+  const waveRingMat = new THREE.MeshBasicMaterial({
+    color: 0x2ee59d,
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const waveRingGeom = new THREE.RingGeometry(0.86, 1.0, 96);
+  const waveRingMesh = new THREE.Mesh(waveRingGeom, waveRingMat);
+  waveRingMesh.rotation.x = -Math.PI / 2;
+  waveRingMesh.position.y = 0.04;
+  padGroup.add(waveRingMesh);
+
+  const waveTrailMat = new THREE.MeshBasicMaterial({
+    color: 0x2ee59d,
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const waveTrailGeom = new THREE.RingGeometry(0.68, 0.86, 96);
+  const waveTrailMesh = new THREE.Mesh(waveTrailGeom, waveTrailMat);
+  waveTrailMesh.rotation.x = -Math.PI / 2;
+  waveTrailMesh.position.y = 0.025;
+  padGroup.add(waveTrailMesh);
+
   scene.add(padGroup);
 
   // Sombra real en el suelo
@@ -376,23 +413,24 @@ export function createContactoDroneScene({
   function renderForProgress(p) {
     if (disposed || !isSharedSlotActive('contacto')) return;
 
-    // Secuencia 0 -> 100 % controlada por scroll (tambien al subir):
-    // 0.00 -> 0.34: Nube en Viridis, dron desciende y aterriza con sombra en el suelo
-    // 0.34 -> 0.60: La nube Viridis se desvanece suavemente hacia fondo oscuro
-    // 0.56 -> 0.94: El dron despega hacia la camara, cruza la pantalla descubriendo Contacto y sale de cuadro
-    // 0.94 -> 1.00: Dron fuera de cuadro, fondo oscuro limpio con Contacto al 100 %
-    const landT = clamp01(p / 0.34);
+    // Secuencia 0 -> 100 %:
+    // 0.00 -> 0.28: Nube Viridis 0..4 m, dron desciende y aterriza con sombra
+    // 0.28 -> 0.54: Onda verde sale de la huella, barre toda la nube e ilumina los puntos a su paso
+    // 0.46 -> 0.68: La nube se desvanece suavemente hacia fondo oscuro
+    // 0.62 -> 0.94: El dron despega hacia la camara, cruza la pantalla descubriendo Contacto y sale de cuadro
+    const landT = clamp01(p / 0.28);
     const landEase = easeInOutCubic(landT);
-    const fadeT = clamp01((p - 0.34) / 0.26);
+    const waveT = clamp01((p - 0.28) / 0.26);
+    const waveEase = easeOutCubic(waveT);
+    const fadeT = clamp01((p - 0.46) / 0.22);
     const fadeEase = easeInOutCubic(fadeT);
-    const takeoffT = clamp01((p - 0.56) / 0.37);
+    const takeoffT = clamp01((p - 0.62) / 0.32);
     const takeoffEase = Math.pow(takeoffT, 1.15);
 
-    // Camara inclinada siguiendo el aterrizaje y luego fija mirando el punto de despegue
     const camDist = lerp(
       isMobile ? 25.0 : 21.5,
       isMobile ? 13.5 : 11.5,
-      easeInOutCubic(clamp01(p / 0.52))
+      easeInOutCubic(clamp01(p / 0.54))
     );
     const camElev = lerp(0.54, 0.38, easeInOutCubic(clamp01(p / 0.58)));
     const camAzim = lerp(-0.34, -0.1, easeInOutCubic(clamp01(p / 0.62)));
@@ -411,7 +449,6 @@ export function createContactoDroneScene({
     camera.lookAt(lookTarget);
     camera.updateMatrixWorld();
 
-    // Trayectoria recta hacia el lente de la camara para cruzar la pantalla y salir de cuadro
     camDir.subVectors(camPos, padPos).normalize();
     camUp.set(0, 1, 0);
     flyOutTarget
@@ -424,16 +461,15 @@ export function createContactoDroneScene({
     let dz;
     let spinPower;
 
-    if (p < 0.56) {
+    if (p < 0.62) {
       dx = lerp(candX - 2.6, candX, landEase);
       dy = lerp(candY + 5.2, candY + 0.05, landEase);
       dz = lerp(candZ - 1.8, candZ, landEase);
       const tiltEnv = Math.sin(landT * Math.PI);
       drone.rotation.set(tiltEnv * 0.16, lerp(-0.5, 0.2, landEase), -tiltEnv * 0.12);
-      spinPower = 1 - easeOutCubic(clamp01((p - 0.28) / 0.08));
+      spinPower = 1 - easeOutCubic(clamp01((p - 0.23) / 0.06));
       drone.visible = true;
     } else {
-      // Despegue directo hacia la camara: cruza grande por el centro y sale de cuadro en p >= 0.93
       const exitLift = Math.pow(clamp01((takeoffT - 0.72) / 0.28), 2.0) * 1.4;
       dx = lerp(candX, flyOutTarget.x, takeoffEase);
       dy = lerp(candY + 0.25, flyOutTarget.y, takeoffEase) + exitLift;
@@ -443,31 +479,48 @@ export function createContactoDroneScene({
         lerp(0.2, -0.08, takeoffT),
         Math.sin(takeoffT * Math.PI) * 0.06
       );
-      spinPower = easeOutCubic(clamp01((p - 0.55) / 0.08));
-      drone.visible = p < 0.93;
+      spinPower = easeOutCubic(clamp01((p - 0.61) / 0.07));
+      drone.visible = p < 0.94;
     }
 
     drone.position.set(dx, dy, dz);
 
-    // Sombra en el suelo: visible durante aterrizaje y se desvanece junto con la nube / despegue
+    // Sombra en el suelo
     const shadowVisible = 1 - Math.max(fadeEase, clamp01(takeoffT * 2.0));
     shadowMesh.position.set(dx, candY + 0.03, dz);
     shadowMesh.scale.setScalar(lerp(1.85, 0.85, landEase));
     shadowMat.opacity = lerp(0.18, 0.65, landEase) * shadowVisible;
     shadowMesh.visible = shadowMat.opacity > 0.01;
 
-    targetRingMat.opacity = 0.85 * (1 - fadeEase);
-    padGroup.visible = targetRingMat.opacity > 0.02;
+    // Onda verde que sale de la huella al aterrizar
+    const waveRadius = waveT > 0.001 ? lerp(1.0, 36.0, waveEase) : -2.0;
+    uniforms.uWaveRadius.value = waveRadius;
+    uniforms.uWaveActive.value = waveT > 0.001 && waveT < 0.995 ? 1.0 : 0.0;
 
-    // Helices giran durante descenso y despegue; quietas cuando posado o fuera de cuadro
+    if (waveT > 0.001 && waveT < 0.995) {
+      waveRingMesh.visible = true;
+      waveTrailMesh.visible = true;
+      waveRingMesh.scale.setScalar(waveRadius);
+      waveTrailMesh.scale.setScalar(Math.max(0.6, waveRadius * 0.9));
+      const waveAlpha = Math.sin(waveT * Math.PI);
+      waveRingMat.opacity = Math.min(1, waveAlpha * 1.15);
+      waveTrailMat.opacity = waveAlpha * 0.34;
+    } else {
+      waveRingMesh.visible = false;
+      waveTrailMesh.visible = false;
+    }
+
+    targetRingMat.opacity = 0.9 * (1 - fadeEase);
+    padGroup.visible = targetRingMat.opacity > 0.02 || waveRingMesh.visible;
+
+    // Helices
     blurDiscMat.opacity = drone.visible ? spinPower * 0.28 : 0;
-    const scrollSpin = p < 0.56 ? landT * 26.0 : 26.0 + takeoffT * 42.0;
+    const scrollSpin = p < 0.62 ? landT * 26.0 : 26.0 + takeoffT * 42.0;
     const totalAngle = scrollSpin + rotorAngle;
     rotors.forEach((r) => {
       r.rotation.y = totalAngle * r.userData.dir;
     });
 
-    // Empuje de helices + desvanecimiento Viridis en shader
     const proximity = clamp01(1 - Math.max(0, dy - candY) / 7.0);
     uniforms.uDronePos.value.set(dx, dy, dz);
     uniforms.uWashStrength.value = proximity * spinPower * (1 - fadeEase);
@@ -498,7 +551,7 @@ export function createContactoDroneScene({
       currentProgress = targetProgress;
     }
 
-    const inFlight = currentProgress < 0.34 || (currentProgress > 0.56 && currentProgress < 0.945);
+    const inFlight = currentProgress < 0.28 || (currentProgress > 0.62 && currentProgress < 0.94);
     if (inFlight && rotorVelocity > 0.08) {
       rotorAngle += dt * rotorVelocity;
       rotorVelocity *= Math.pow(0.08, dt);
@@ -532,7 +585,7 @@ export function createContactoDroneScene({
   function setProgress(next) {
     const clamped = clamp01(next);
     if (Math.abs(clamped - targetProgress) < 0.0002) return;
-    if (clamped < 0.34 || (clamped > 0.56 && clamped < 0.945)) {
+    if (clamped < 0.28 || (clamped > 0.62 && clamped < 0.94)) {
       rotorVelocity = 16;
     }
     targetProgress = clamped;
@@ -559,6 +612,10 @@ export function createContactoDroneScene({
     cloudMat.dispose();
     targetRingGeom.dispose();
     targetRingMat.dispose();
+    waveRingGeom.dispose();
+    waveRingMat.dispose();
+    waveTrailGeom.dispose();
+    waveTrailMat.dispose();
     shadowGeom.dispose();
     shadowMat.dispose();
     shadowTex.dispose();

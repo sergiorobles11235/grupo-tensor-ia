@@ -94,14 +94,16 @@ export function ContactoSection({ branchId, onBranchChange }) {
           import('../scene/sharedRenderer.js'),
         ]);
 
-        const { buffer, meta } = await loadTlaquepaqueAssets();
+        const mobileViewport = window.innerWidth < 768;
+        const { buffer, meta, isHd } = await loadTlaquepaqueAssets(mobileViewport);
         if (cancelled || !canvasHostRef.current) return;
 
         const instance = createContactoDroneScene({
           container: canvasHostRef.current,
           buffer,
           meta,
-          isMobile: window.innerWidth < 768,
+          isHd,
+          isMobile: mobileViewport,
           onReady: () => {
             if (!cancelled) setSceneReady(true);
           },

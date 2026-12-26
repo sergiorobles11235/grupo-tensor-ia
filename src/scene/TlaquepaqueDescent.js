@@ -11,6 +11,10 @@ function clamp01(value) {
   return Math.max(0, Math.min(1, value));
 }
 
+function easeOutQuad(t) {
+  return 1 - (1 - t) * (1 - t);
+}
+
 function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
@@ -23,6 +27,7 @@ export function createTlaquepaqueDescent({
   container,
   buffer,
   meta,
+  isHd,
   isMobile,
   onReady,
   onContextLost,
@@ -34,38 +39,35 @@ export function createTlaquepaqueDescent({
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07090b);
-  scene.fog = new THREE.FogExp2(0x07090b, 0.0038);
+  scene.fog = new THREE.FogExp2(0x07090b, 0.0034);
 
-  // Escena separada para la mira del cursor (se dibuja encima sin oscurecerse por EDL)
   const overlayScene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, width / Math.max(1, height), 0.5, 340);
 
-  const camera = new THREE.PerspectiveCamera(42, width / Math.max(1, height), 0.5, 320);
-
-  // Decodifica la nube real de Tlaquepaque (solo color real y altura sobre el plano del suelo)
-  const totalPoints = meta.puntos;
-  const pointCount = isMobile ? Math.min(13000, totalPoints) : totalPoints;
-  const stride = meta.stride_bytes;
+  // Usa los 250,000 puntos reales en escritorio y conserva los 34,000 en movil
+  const spec = isHd && meta.hd ? meta.hd : meta;
+  const pointCount = spec.puntos;
+  const stride = spec.stride_bytes;
   const view = new DataView(buffer);
 
   const positions = new Float32Array(pointCount * 3);
   const colRgb = new Float32Array(pointCount * 3);
   const pointSafe = new Uint8Array(pointCount);
 
-  const [minX, maxX] = meta.bounds.x;
-  const [minY, maxY] = meta.bounds.y;
-  const [minZ, maxZ] = meta.bounds.z;
+  const [minX, maxX] = spec.bounds.x;
+  const [minY, maxY] = spec.bounds.y;
+  const [minZ, maxZ] = spec.bounds.z;
   const spanX = maxX - minX;
   const spanY = maxY - minY;
   const spanZ = maxZ - minZ;
 
-  // Malla espacial XZ (1.2 m por celda) para raycasting acotado de la mira
+  // Malla espacial XZ (1.2 m) para raycasting rapido; muestreo 1:3 en 250k para mantener <0.1 ms
   const cellSize = 1.2;
   const spatialGrid = new Map();
+  const gridStride = pointCount > 80000 ? 3 : 1;
 
-  const stepIdx = totalPoints / pointCount;
   for (let i = 0; i < pointCount; i += 1) {
-    const srcIdx = Math.min(totalPoints - 1, Math.floor(i * stepIdx));
-    const off = srcIdx * stride;
+    const off = i * stride;
     const x = minX + (view.getUint16(off, true) / 65535) * spanX;
     const y = minY + (view.getUint16(off + 2, true) / 65535) * spanY;
     const z = minZ + (view.getUint16(off + 4, true) / 65535) * spanZ;
@@ -86,41 +88,45 @@ export function createTlaquepaqueDescent({
     const risk = ((flags >> 2) & 63) / 63;
     pointSafe[i] = cls === 0 && risk <= 0.35 ? 1 : 0;
 
-    const gx = Math.floor(tx / cellSize);
-    const gz = Math.floor(tz / cellSize);
-    const key = `${gx},${gz}`;
-    let bucket = spatialGrid.get(key);
-    if (!bucket) {
-      bucket = [];
-      spatialGrid.set(key, bucket);
+    if (i % gridStride === 0) {
+      const gx = Math.floor(tx / cellSize);
+      const gz = Math.floor(tz / cellSize);
+      const key = `${gx},${gz}`;
+      let bucket = spatialGrid.get(key);
+      if (!bucket) {
+        bucket = [];
+        spatialGrid.set(key, bucket);
+      }
+      bucket.push(i);
     }
-    bucket.push(i);
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('aColRgb', new THREE.BufferAttribute(colRgb, 3));
 
-  // Plano del suelo ajustado por SVD y percentiles 2-98 reales en metros
+  // Plano del suelo ajustado por SVD; escala Viridis fija de 0 a 4 m (todo >= 4 m en amarillo)
   const planeNorm = meta.plano_suelo_three?.normal || [0, 1, 0];
   const planeOff = meta.plano_suelo_three?.offset ?? 0;
-  const hP2 = meta.altura_suelo_m?.p2 ?? -0.26;
-  const hP98 = meta.altura_suelo_m?.p98 ?? 16.02;
 
   // Caja envolvente robusta (percentiles 2-98) para centrar sin sesgo por puntos aislados
-  const robCenter = meta.bbox_robusta_three?.centro || [-1.46, 5.2, -0.25];
-  const robSize = meta.bbox_robusta_three?.tamano || [52.6, 16.31, 29.42];
+  const robCenter = meta.bbox_robusta_three?.centro || [-1.31, 7.74, -0.5];
+  const robSize = meta.bbox_robusta_three?.tamano || [53.02, 18.33, 27.73];
   const centerX = robCenter[0];
-  const centerY = robCenter[1] * 0.45;
+  const centerY = robCenter[1] * 0.38;
   const centerZ = robCenter[2];
+
+  // Puntos mas finos en 250k escritorio sin dejar huecos; mas densos en 34k movil
+  const basePointSize = isHd ? 148.0 : isMobile ? 215.0 : 235.0;
+  const maxPointPx = isHd ? 6.8 : 11.5;
 
   const uniforms = {
     uWHeight: { value: 0.0 },
     uGroundNormal: { value: new THREE.Vector3(planeNorm[0], planeNorm[1], planeNorm[2]).normalize() },
     uGroundOffset: { value: planeOff },
-    uHp2: { value: hP2 },
-    uHp98: { value: hP98 },
-    uBaseSize: { value: isMobile ? 215.0 : 280.0 },
+    uHMax: { value: 4.0 },
+    uBaseSize: { value: basePointSize },
+    uMaxSize: { value: maxPointPx },
     uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2) },
   };
 
@@ -131,9 +137,9 @@ export function createTlaquepaqueDescent({
       uniform float uWHeight;
       uniform vec3 uGroundNormal;
       uniform float uGroundOffset;
-      uniform float uHp2;
-      uniform float uHp98;
+      uniform float uHMax;
       uniform float uBaseSize;
+      uniform float uMaxSize;
       uniform float uPixelRatio;
       varying vec3 vColor;
 
@@ -142,14 +148,14 @@ export function createTlaquepaqueDescent({
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         float h = dot(position, uGroundNormal) - uGroundOffset;
-        float hNorm = clamp((h - uHp2) / max(0.001, uHp98 - uHp2), 0.0, 1.0);
+        // Viridis de 0 a 4 m sobre el suelo; todo lo mas alto queda saturado en amarillo
+        float hNorm = clamp(h / max(0.001, uHMax), 0.0, 1.0);
         vec3 colViridis = viridisRange(hNorm);
 
         vColor = mix(aColRgb, colViridis, uWHeight);
 
-        // Tamano de punto segun la distancia a la camara
         float dist = max(2.2, -mvPosition.z);
-        gl_PointSize = clamp((uBaseSize * uPixelRatio) / dist, 2.0, 14.0);
+        gl_PointSize = clamp((uBaseSize * uPixelRatio) / dist, 1.65, uMaxSize * uPixelRatio);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -160,7 +166,7 @@ export function createTlaquepaqueDescent({
         vec2 c = gl_PointCoord - vec2(0.5);
         float d = length(c);
         if (d > 0.5) discard;
-        float shade = 1.0 - smoothstep(0.32, 0.50, d) * 0.18;
+        float shade = 1.0 - smoothstep(0.34, 0.50, d) * 0.14;
         gl_FragColor = vec4(vColor * shade, 1.0);
       }
     `,
@@ -170,7 +176,7 @@ export function createTlaquepaqueDescent({
 
   scene.add(new THREE.Points(geometry, material));
 
-  // Post-procesado Eye-Dome Lighting (EDL) solo en escritorio; desactivado en movil
+  // Eye-Dome Lighting (EDL) mas marcado en bordes de obstaculos (solo escritorio; apagado en movil)
   const useEdl = !isMobile;
   let edlTarget = null;
   let edlScene = null;
@@ -205,8 +211,8 @@ export function createTlaquepaqueDescent({
         uResolution: { value: new THREE.Vector2(rtW, rtH) },
         uNear: { value: camera.near },
         uFar: { value: camera.far },
-        uEdlStrength: { value: 1.45 },
-        uRadius: { value: 1.4 },
+        uEdlStrength: { value: 2.75 },
+        uRadius: { value: 1.7 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -260,8 +266,9 @@ export function createTlaquepaqueDescent({
             }
           }
 
-          float shade = exp(-uEdlStrength * (sum * 0.125) * 4.5);
-          gl_FragColor = vec4(base.rgb * clamp(shade, 0.42, 1.0), 1.0);
+          // Sombreado EDL acentuado en los bordes de obstaculos sin abrir huecos
+          float shade = exp(-uEdlStrength * (sum * 0.125) * 6.5);
+          gl_FragColor = vec4(base.rgb * clamp(shade, 0.28, 1.0), 1.0);
         }
       `,
       depthTest: false,
@@ -270,7 +277,7 @@ export function createTlaquepaqueDescent({
     edlScene.add(new THREE.Mesh(edlQuadGeom, edlMat));
   }
 
-  // Mira del cursor en el momento de altura: blanco continuo (Zona segura) o rojo discontinuo (No segura)
+  // Mira del cursor en el momento de altura: blanco continuo ("Zona segura") o rojo discontinuo ("No segura")
   const reticleRadius = 1.25;
   const reticleGroup = new THREE.Group();
   reticleGroup.visible = false;
@@ -292,7 +299,6 @@ export function createTlaquepaqueDescent({
   reticleHaloMesh.position.y = 0.18;
   reticleGroup.add(reticleHaloMesh);
 
-  // Anillo shader: continuo blanco cuando uSafe=1, discontinuo rojo cuando uSafe=0
   const reticleRingUniforms = {
     uSafe: { value: 1.0 },
   };
@@ -450,7 +456,7 @@ export function createTlaquepaqueDescent({
       }
     }
 
-    const minPts = isMobile ? 3 : 7;
+    const minPts = isMobile ? 4 : 10;
     const isSafe = totalInRadius >= minPts && unsafeInRadius === 0;
     const surfaceY = totalInRadius > 0 ? sumY / totalInRadius : bestY;
 
@@ -465,28 +471,29 @@ export function createTlaquepaqueDescent({
     scheduleFrame();
   }
 
-  function computePanoramicDistance() {
+  function computeSweepDistances() {
     const vFovRad = THREE.MathUtils.degToRad(camera.fov);
     const halfTanV = Math.tan(vFovRad / 2);
     const aspect = Math.max(0.45, camera.aspect);
     const halfTanH = halfTanV * aspect;
 
-    // Ajusta la distancia a la caja envolvente robusta (p2..p98) para ver la nube completa centrada
-    const halfW = robSize[0] * 0.52;
+    // Cenital exacta: encuadra la nube completa centrada en su caja envolvente robusta
+    const halfW = robSize[0] * 0.54;
     const halfD = robSize[2] * 0.56;
-    const distH = halfW / halfTanH;
-    const distV = halfD / halfTanV;
+    const zenithH = halfW / halfTanH;
+    const zenithV = halfD / halfTanV;
 
     if (aspect < 0.85) {
-      return Math.min(88, Math.max(66, distH * 0.56));
+      const zDist = Math.min(84, Math.max(62, zenithH * 0.52));
+      return { zenithDist: zDist, sweepDist: zDist * 0.84 };
     }
-    return Math.max(52, Math.min(68, Math.max(distH * 1.04, distV * 1.15)));
+    const zDist = Math.max(48, Math.min(62, Math.max(zenithH * 0.98, zenithV * 1.12)));
+    return { zenithDist: zDist, sweepDist: zDist * 0.88 };
   }
 
   function emitDetections(p) {
     if (typeof onDetectionsFrame !== 'function') return;
 
-    // Activas durante "Color real" tras salir el titular (0.19..0.52), desaparecen antes de "Altura"
     const active = p >= 0.18 && p <= 0.525;
     if (!active || rawDetections.length === 0) {
       onDetectionsFrame(null);
@@ -539,7 +546,6 @@ export function createTlaquepaqueDescent({
       const [ox, oy] = det.offset_px || [32, -28];
       const lx = Math.max(24, Math.min(w - 138, ax + ox));
       const ly = Math.max(88, Math.min(h - 150, ay + oy));
-
       const inFrame = ax > 16 && ax < w - 16 && ay > 78 && ay < h - 120;
 
       return {
@@ -584,11 +590,15 @@ export function createTlaquepaqueDescent({
   function renderForProgress(p) {
     if (!renderer || !isSharedSlotActive('hero')) return;
 
-    // Portada panoramica centrada en la caja envolvente robusta: orbita 60 grados a vista alta
+    // 1. Empieza en vista cenital exacta (89.4 deg) centrada en la caja envolvente robusta
+    // 2. Con el scroll baja a vista inclinada (32 deg) y barre girando 120 grados (0 -> -120 deg)
+    const { zenithDist, sweepDist } = computeSweepDistances();
+    const dropEase = easeOutQuad(clamp01(p / 0.65));
     const orbitEase = easeInOutCubic(p);
-    const azimDeg = lerp(-30, 30, orbitEase);
-    const elevDeg = lerp(52, 42, orbitEase);
-    const radius = computePanoramicDistance();
+
+    const elevDeg = lerp(89.4, 32.0, dropEase);
+    const azimDeg = lerp(0.0, -120.0, orbitEase);
+    const radius = lerp(zenithDist, sweepDist, dropEase);
 
     const er = THREE.MathUtils.degToRad(elevDeg);
     const ar = THREE.MathUtils.degToRad(azimDeg);
@@ -601,10 +611,9 @@ export function createTlaquepaqueDescent({
     camera.lookAt(centerX, centerY, centerZ);
     camera.updateMatrixWorld();
 
-    // Dos momentos: Color real (0) -> Altura en Viridis (1)
+    // Dos momentos: Color real (0) -> Altura en Viridis 0..4 m (1)
     uniforms.uWHeight.value = easeInOutCubic(clamp01((p - 0.5) / 0.12));
 
-    // Mira activa solo durante el momento de altura (p >= 0.54)
     const reticlePhase = p >= 0.54;
     const showReticle = reticlePhase && reticleHasPointer;
     reticleGroup.visible = showReticle;

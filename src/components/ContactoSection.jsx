@@ -1,11 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { gsap, useGSAP } from '../lib/gsapSetup';
 import { WEB3FORMS_ACCESS_KEY } from '../config';
-import { CONTACT_BRANCHES } from '../data/contenido';
+import { OPCIONES_CONTACTO } from '../data/contenido';
 
-export function ContactoSection({ branchId: controlledBranch, onBranchChange }) {
-  const [localBranch, setLocalBranch] = useState('consultoria');
-  const branchId = controlledBranch ?? localBranch;
-  const setBranchId = onBranchChange ?? setLocalBranch;
+export function ContactoSection({ branchId, onBranchChange }) {
+  const sectionRef = useRef(null);
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [organizacion, setOrganizacion] = useState('');
@@ -15,17 +14,78 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(null);
 
-  const activeBranch = CONTACT_BRANCHES.find((b) => b.id === branchId) || CONTACT_BRANCHES[0];
-  const activeBranchIdx = Math.max(0, CONTACT_BRANCHES.findIndex((b) => b.id === branchId));
+  const activeOption =
+    OPCIONES_CONTACTO.find((opt) => opt.id === branchId) || OPCIONES_CONTACTO[0];
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+
+      // Barrido horizontal del titular al entrar al cierre oscuro
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '.contact-left .band-title',
+          { clipPath: 'inset(0% 42% 0% 0%)' },
+          {
+            clipPath: 'inset(0% 0% 0% 0%)',
+            ease: 'none',
+            scrollTrigger: {
+              trigger: sectionRef.current,
+              start: 'top 94%',
+              end: 'top 58%',
+              scrub: 0.6,
+            },
+          }
+        );
+      });
+
+      // Convergencia horizontal de ambas columnas al llegar al final de la página
+      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => {
+        gsap.fromTo(
+          '.contact-left',
+          { x: -32 },
+          {
+            x: 0,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: sectionRef.current,
+              start: 'top 95%',
+              end: 'bottom bottom',
+              scrub: 0.6,
+            },
+          }
+        );
+
+        gsap.fromTo(
+          '.contact-right',
+          { x: 32 },
+          {
+            x: 0,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: sectionRef.current,
+              start: 'top 95%',
+              end: 'bottom bottom',
+              scrub: 0.6,
+            },
+          }
+        );
+      });
+
+      return () => mm.revert();
+    },
+    { scope: sectionRef }
+  );
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     if (botcheck) return;
 
     if (!nombre.trim() || !correo.trim() || !mensaje.trim()) {
       setError('Completa tu nombre, correo electrónico y una breve descripción.');
       return;
     }
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
       setError('Ingresa un correo electrónico válido para poder responderte.');
       return;
@@ -43,10 +103,10 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
         },
         body: JSON.stringify({
           access_key: WEB3FORMS_ACCESS_KEY,
-          subject: `Nueva solicitud (${activeBranch.titulo}) — ${nombre.trim()}`,
-          from_name: 'Grupo Tensor IA · Sitio Web',
+          subject: `Nueva solicitud (${activeOption.titulo}) - ${nombre.trim()}`,
+          from_name: 'Grupo TensorIA',
           replyto: correo.trim(),
-          rama: activeBranch.titulo,
+          tipo: activeOption.titulo,
           nombre: nombre.trim(),
           correo: correo.trim(),
           organizacion: organizacion.trim() || 'No especificada',
@@ -57,79 +117,82 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        setError('No se pudo enviar la solicitud. Intenta de nuevo en unos segundos.');
+        setError('No se pudo enviar el mensaje. Intenta de nuevo en unos segundos.');
         return;
       }
 
       setSubmitted({
         nombre: nombre.trim(),
         correo: correo.trim(),
-        rama: activeBranch.titulo,
+        tipo: activeOption.titulo,
       });
       setMensaje('');
     } catch {
-      setError('No hay conexión con el servicio de envío. Revisa tu red e intenta de nuevo.');
+      setError('No hubo conexión con el servicio de envío. Revisa tu red e intenta de nuevo.');
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <section className="section section-alt" id="contacto" aria-labelledby="contacto-title">
-      <div className="container">
-        <div className="section-head" data-reveal>
-          <div>
-            <h2 id="contacto-title">Contacto</h2>
-            <p className="section-desc">
-              Cuéntanos qué problema técnico buscas resolver y te respondemos con una propuesta de
-              primer paso.
+    <section
+      id="contacto"
+      ref={sectionRef}
+      data-band="dark"
+      className="band band-dark contact-band"
+      aria-labelledby="contacto-title"
+    >
+      <div className="frame">
+        <div className="contact-columns">
+          <div className="contact-left">
+            <h2 id="contacto-title" className="band-title">
+              Contacto
+            </h2>
+            <p className="band-lead">
+              Aquí termina el descenso. Elige el tipo de conversación y cuéntanos qué problema
+              técnico buscas resolver.
             </p>
-          </div>
-        </div>
 
-        <div className="contact-split" data-reveal>
-          <div
-            className="branch-list"
-            role="group"
-            aria-label="Rama de interés"
-            style={{ '--branch-idx': activeBranchIdx }}
-          >
-            <span className="branch-fiel" aria-hidden="true" />
-            {CONTACT_BRANCHES.map((opt, i) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`branch-btn${branchId === opt.id ? ' is-active' : ''}`}
-                style={{ '--i': i }}
-                aria-pressed={branchId === opt.id}
-                onClick={() => setBranchId(opt.id)}
-              >
-                <span className="branch-btn-in">
-                  <strong>{opt.titulo}</strong>
-                  <span>{opt.desc}</span>
-                </span>
-              </button>
-            ))}
+            <fieldset className="contact-options">
+              <legend className="contact-legend">Tipo de solicitud</legend>
+              <div className="contact-option-group">
+                {OPCIONES_CONTACTO.map((opt) => {
+                  const checked = activeOption.id === opt.id;
+                  return (
+                    <label
+                      key={opt.id}
+                      className={`contact-option${checked ? ' is-selected' : ''}`}
+                    >
+                      <input
+                        type="radio"
+                        name="tipo-solicitud"
+                        value={opt.id}
+                        checked={checked}
+                        onChange={() => onBranchChange(opt.id)}
+                      />
+                      <span className="contact-option-title">{opt.titulo}</span>
+                      <span className="contact-option-desc">{opt.descripcion}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
           </div>
 
-          <div className="form-panel">
+          <div className="contact-right">
             {submitted ? (
-              <div className="form-success" role="status" aria-live="polite">
-                <div className="success-indicator">
-                  <span className="status-dot" aria-hidden="true" />
-                  <span>Consulta enviada</span>
-                </div>
-                <h3>Gracias, {submitted.nombre}</h3>
+              <div className="contact-confirmation" role="status" aria-live="polite">
+                <h3>Mensaje enviado</h3>
                 <p>
-                  Recibimos tu mensaje para <strong>{submitted.rama}</strong>. Responderemos a{' '}
-                  <strong>{submitted.correo}</strong> con los siguientes pasos.
+                  Recibimos tu solicitud de {submitted.tipo.toLowerCase()}, {submitted.nombre}.
+                  Responderemos a {submitted.correo}.
                 </p>
                 <button
                   type="button"
-                  className="btn btn-secondary"
+                  className="btn-secondary-dark"
                   onClick={() => setSubmitted(null)}
                 >
-                  Enviar otra consulta
+                  Enviar otro mensaje
                 </button>
               </div>
             ) : (
@@ -145,16 +208,12 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
                   className="sr-only"
                 />
 
-                <p className="form-note">
-                  <span className="status-dot" aria-hidden="true" />
-                  <span>{activeBranch.aviso}</span>
-                </p>
-
-                <div className="field">
-                  <label htmlFor="gt-nombre">Nombre completo</label>
+                <div className="form-field">
+                  <label htmlFor="gt-nombre">Nombre</label>
                   <input
                     id="gt-nombre"
                     type="text"
+                    autoComplete="name"
                     placeholder="Nombre y apellido"
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
@@ -162,11 +221,12 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
                   />
                 </div>
 
-                <div className="field">
+                <div className="form-field">
                   <label htmlFor="gt-correo">Correo electrónico</label>
                   <input
                     id="gt-correo"
                     type="email"
+                    autoComplete="email"
                     placeholder="nombre@organizacion.com"
                     value={correo}
                     onChange={(e) => setCorreo(e.target.value)}
@@ -174,23 +234,24 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
                   />
                 </div>
 
-                <div className="field">
-                  <label htmlFor="gt-org">Organización o proyecto (opcional)</label>
+                <div className="form-field">
+                  <label htmlFor="gt-organizacion">Organización o institución (opcional)</label>
                   <input
-                    id="gt-org"
+                    id="gt-organizacion"
                     type="text"
-                    placeholder="Empresa, institución o laboratorio"
+                    autoComplete="organization"
+                    placeholder="Empresa, universidad o laboratorio"
                     value={organizacion}
                     onChange={(e) => setOrganizacion(e.target.value)}
                   />
                 </div>
 
-                <div className="field">
-                  <label htmlFor="gt-mensaje">Objetivo o reto técnico</label>
+                <div className="form-field">
+                  <label htmlFor="gt-mensaje">Contexto técnico</label>
                   <textarea
                     id="gt-mensaje"
-                    rows={4}
-                    placeholder={activeBranch.placeholder}
+                    rows={5}
+                    placeholder={activeOption.placeholder}
                     value={mensaje}
                     onChange={(e) => setMensaje(e.target.value)}
                     required
@@ -203,8 +264,8 @@ export function ContactoSection({ branchId: controlledBranch, onBranchChange }) 
                   </p>
                 )}
 
-                <button type="submit" className="btn btn-primary" disabled={sending}>
-                  {sending ? 'Enviando consulta…' : 'Enviar consulta'}
+                <button type="submit" className="btn-submit" disabled={sending}>
+                  {sending ? 'Enviando mensaje...' : 'Enviar mensaje'}
                 </button>
               </form>
             )}

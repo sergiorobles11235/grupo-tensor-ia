@@ -1,0 +1,38 @@
+{
+  "escena": "Tlaquepaque (35 m)",
+  "etiqueta": "Resultado en simulación",
+  "cuadro": 180,
+  "altitud_emulada_m": 35,
+  "puntos": 34000,
+  "stride_bytes": 10,
+  "bounds": {
+    "x": [
+      -33.03,
+      27.73
+    ],
+    "y": [
+      -16.99,
+      19.46
+    ],
+    "z": [
+      -0.49,
+      17.58
+    ]
+  },
+  "candidato_xyz_m": [
+    0.576,
+    -14.794,
+    -0.036
+  ],
+  "normal_local_xyz": [
+    0.0005,
+    0.0581,
+    0.9983
+  ],
+  "radio_uav_m": 0.6,
+  "margen_m": 0.6,
+  "radio_total_m": 1.2,
+  "theta_local_deg": 3.33,
+  "clearance_m": 1.14,
+  "r_max_fp": 0
+}

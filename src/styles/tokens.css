@@ -1,0 +1,25 @@
+:root {
+  /* Paleta definida para Grupo TensorIA */
+  --bg-scene: #07090B;
+  --bg-reading: #E9ECEA;
+  --ink-reading: #101413;
+  --ink-reading-muted: #3F4A47;
+  --ink-scene: #E9ECEA;
+  --ink-scene-muted: #B6C0BD;
+  --brand-orange: #F97316;
+  --safe-green: #2EE59D;
+  --brand-blue: #38BDF8;
+
+  /* Líneas estructurales sutiles */
+  --rule-dark: rgba(233, 236, 234, 0.16);
+  --rule-light: rgba(16, 20, 19, 0.18);
+
+  /* Tipografía Archivo variable */
+  --font-sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Margen izquierdo único compartido por logo, titulares y texto */
+  --edge-left: clamp(20px, 7.5vw, 128px);
+  --edge-right: clamp(20px, 6vw, 96px);
+  --measure: 66ch;
+  --header-height: 72px;
+}

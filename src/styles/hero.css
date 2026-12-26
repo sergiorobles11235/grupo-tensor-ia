@@ -1,0 +1,381 @@
+/* Cabecera fija adaptativa a secciones oscuras (#07090B) y claras (#E9ECEA) */
+.site-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  min-height: var(--header-height);
+  display: flex;
+  align-items: center;
+  backdrop-filter: blur(10px);
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.site-header.is-dark-surface {
+  background-color: rgba(7, 9, 11, 0.84);
+  border-bottom: 1px solid var(--rule-dark);
+  color: var(--ink-scene);
+}
+
+.site-header.is-light-surface {
+  background-color: rgba(233, 236, 234, 0.90);
+  border-bottom: 1px solid var(--rule-light);
+  color: var(--ink-reading);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-decoration: none;
+  color: inherit;
+  font-weight: 700;
+  font-stretch: 112%;
+  font-variation-settings: 'wdth' 112;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+
+.site-header.is-dark-surface .brand-ia {
+  color: var(--brand-blue);
+}
+
+.site-header.is-light-surface .brand-ia {
+  color: var(--ink-reading);
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.site-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.site-header.is-dark-surface .site-nav a {
+  color: var(--brand-blue);
+}
+
+.site-header.is-light-surface .site-nav a {
+  color: var(--ink-reading);
+}
+
+.site-nav a:hover,
+.site-nav a.is-active {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.nav-toggle {
+  display: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Portada y pista de descenso con scroll nativo */
+.landing-runway {
+  position: relative;
+  background-color: var(--bg-scene);
+  color: var(--ink-scene);
+  min-height: 300vh;
+}
+
+.landing-runway.is-static {
+  min-height: 100svh;
+}
+
+.landing-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  background-color: var(--bg-scene);
+}
+
+.landing-runway.is-static .landing-stage {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.landing-fallback-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.62;
+  transition: opacity 320ms ease;
+}
+
+.landing-fallback-img.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.landing-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.landing-canvas-host canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.landing-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(7, 9, 11, 0.92) 0%,
+      rgba(7, 9, 11, 0.78) 42%,
+      rgba(7, 9, 11, 0.24) 76%,
+      rgba(7, 9, 11, 0.16) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(7, 9, 11, 0.56) 0%,
+      rgba(7, 9, 11, 0.12) 26%,
+      rgba(7, 9, 11, 0.18) 76%,
+      rgba(7, 9, 11, 0.86) 100%
+    );
+}
+
+/* Flujo HTML fuera del canvas */
+.landing-flow {
+  position: relative;
+  z-index: 2;
+  margin-top: -100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 300vh;
+  pointer-events: none;
+}
+
+.landing-runway.is-static .landing-flow {
+  margin-top: 0;
+  min-height: 100svh;
+}
+
+.landing-opening {
+  min-height: 100svh;
+  padding-top: calc(var(--header-height) + clamp(40px, 9vh, 96px));
+  padding-bottom: clamp(32px, 6vh, 64px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  pointer-events: auto;
+}
+
+.landing-title {
+  font-size: clamp(2.15rem, 4.9vw, 4.35rem);
+  font-weight: 700;
+  max-width: 19ch;
+  color: var(--ink-scene);
+}
+
+.landing-subtitle {
+  margin-top: 24px;
+  font-size: clamp(1.0625rem, 1.45vw, 1.25rem);
+  line-height: 1.45;
+  color: var(--ink-scene);
+  max-width: 64ch;
+  text-wrap: balance;
+}
+
+.landing-note {
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  color: var(--ink-scene-muted);
+  max-width: 54ch;
+}
+
+.landing-actions {
+  margin-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 24px;
+  background-color: var(--brand-orange);
+  color: var(--bg-scene);
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+  border: 2px solid var(--brand-orange);
+  border-radius: 2px;
+}
+
+.btn-primary:hover {
+  background-color: #fb8a3c;
+  border-color: #fb8a3c;
+}
+
+.link-dark {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand-blue);
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: underline;
+}
+
+.landing-skip-row {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  font-size: 0.875rem;
+  color: var(--ink-scene-muted);
+}
+
+.landing-skip-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand-blue);
+  text-decoration: underline;
+}
+
+.landing-ground-caption {
+  padding-top: 24px;
+  padding-bottom: clamp(56px, 9vh, 96px);
+  pointer-events: auto;
+}
+
+.landing-ground-caption p {
+  font-size: 0.9375rem;
+  color: var(--ink-scene);
+  max-width: 66ch;
+}
+
+.landing-ground-metric {
+  margin-top: 6px;
+  font-size: 0.875rem;
+  color: var(--safe-green);
+}
+
+/* Móvil: recorrido más corto y navegación simple */
+@media (max-width: 767px) {
+  .landing-runway {
+    min-height: 190vh;
+  }
+
+  .landing-flow {
+    min-height: 190vh;
+  }
+
+  .landing-scrim {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(7, 9, 11, 0.72) 0%,
+        rgba(7, 9, 11, 0.42) 32%,
+        rgba(7, 9, 11, 0.84) 68%,
+        rgba(7, 9, 11, 0.95) 100%
+      );
+  }
+
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .site-nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 12px var(--edge-right) 20px var(--edge-left);
+  }
+
+  .site-header.is-dark-surface .site-nav {
+    background-color: var(--bg-scene);
+    border-bottom: 1px solid var(--rule-dark);
+  }
+
+  .site-header.is-light-surface .site-nav {
+    background-color: var(--bg-reading);
+    border-bottom: 1px solid var(--rule-light);
+  }
+
+  .site-nav.is-open {
+    display: flex;
+  }
+
+  .site-nav a {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header {
+    transition: none;
+  }
+
+  .landing-runway {
+    min-height: 100svh;
+  }
+
+  .landing-stage {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+  }
+
+  .landing-flow {
+    margin-top: 0;
+    min-height: 100svh;
+  }
+
+  .landing-fallback-img {
+    transition: none;
+  }
+}

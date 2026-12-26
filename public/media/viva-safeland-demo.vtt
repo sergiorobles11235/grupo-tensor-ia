@@ -1,0 +1,65 @@
+WEBVTT
+
+1
+. --> .
+Conoce ViVa-SAFELAND: aterrizaje autónomo seguro desde una sola cámara.
+
+2
+. --> .
+Durante el vuelo urbano, la cámara busca una zona despejada sobre Tlaquepaque para evaluar dónde descender.
+
+3
+. --> .
+Todo parte de un único fotograma en color, sin sensores pesados.
+
+4
+. --> .
+Primero estima la profundidad para distinguir alturas, edificios y árboles.
+
+5
+. --> .
+En paralelo, reconoce cada región: calle, obstáculos y plazas abiertas.
+
+6
+. --> .
+Luego compara cuadros seguidos para filtrar sombras y evitar parpadeos.
+
+7
+. --> .
+Y proyecta toda esa información al espacio 3D.
+
+8
+. --> .
+Al inclinar la nube de puntos real de Tlaquepaque, aparece el volumen completo de cada edificio y árbol.
+
+9
+. --> .
+El mapa de elevación muestra la altura exacta sobre el terreno, desde la plaza plana hasta los techos de 16 metros.
+
+10
+. --> .
+Después separa el suelo firme en verde, los obstáculos en naranja y las irregularidades bruscas en rosa.
+
+11
+. --> .
+Sobre ese volumen se proyecta el mapa de riesgo, descartando autos, vegetación y zonas elevadas.
+
+12
+. --> .
+Finalmente verifica la huella completa del dron, 2.4 metros con margen, sobre terreno casi plano y con cero riesgo.
+
+13
+. --> .
+La decisión funciona en cascada siempre activa: primero busca un aterrizaje óptimo; si la zona está ocupada, evalúa respaldos controlados.
+
+14
+. --> .
+Así siempre encuentra la alternativa más estable. En Tlaquepaque, el nivel óptimo queda confirmado.
+
+15
+. --> .
+Con la zona verificada, el dron desciende con precisión y se posa suavemente en la plaza peatonal despejada.
+
+16
+. --> .
+ViVa-SAFELAND. Aterrizaje autónomo seguro, desarrollado por Grupo TensorIA.

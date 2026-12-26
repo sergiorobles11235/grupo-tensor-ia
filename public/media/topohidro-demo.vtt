@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+. --> .
+Conoce TopoHidro: análisis topográfico e hidrológico que parte de un dron comercial accesible.
+
+2
+. --> .
+En segundos convierte el terreno real en un modelo tridimensional limpio con curvas de nivel y el lindero exacto del predio.
+
+3
+. --> .
+En este caso de Zacatecas, de 25 hectáreas y más de 114 metros de desnivel, clasifica pendientes suaves, medias y pronunciadas.
+
+4
+. --> .
+Además estima volúmenes geométricos de corte y relleno sin aplicar factores ocultos, para evaluar de inmediato el movimiento de tierras.
+
+5
+. --> .
+Cuando llueve, el agua siempre encuentra los cauces naturales y se acumula en las zonas bajas.
+
+6
+. --> .
+Sobre el mismo modelo, el motor D8 traza 633 metros de cauces continuos sin cortes artificiales en el terreno.
+
+7
+. --> .
+También detecta que el predio recibe escurrimiento de una cuenca externa de 72 hectáreas, y marca 353 metros cúbicos en depresiones.
+
+8
+. --> .
+La precisión se midió con 63 puntos independientes de alta exactitud: casi 8 cm en LiDAR y 16.5 en fotogrametría.
+
+9
+. --> .
+Como módulo experimental, la inteligencia artificial separa suelo desnudo y vegetación para dirigir la revisión, donde el error baja a 3.2 cm en suelo libre.
+
+10
+. --> .
+Todo se entrega listo para ingeniería: plano recortado para AutoCAD y Civil 3D, capas para QGIS e informe técnico en un solo archivo.
+
+11
+. --> .
+Más claridad geométrica e hidrológica antes de empezar cualquier proyecto sobre el territorio.
+
+12
+. --> .
+TopoHidro. Análisis topográfico e hidrológico. Un proyecto de Grupo TensorIA.

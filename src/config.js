@@ -1,8 +1,7 @@
-// Configuración centralizada de Grupo Tensor IA.
-// Cambia esta clave cuando quieras recibir el formulario en un correo distinto.
+// Configuración centralizada de Grupo TensorIA.
 export const WEB3FORMS_ACCESS_KEY = '3223ff74-83ad-4413-b86f-38d7e3dc06c1';
 
 export const SITE_INFO = {
-  nombre: 'Grupo Tensor IA',
+  nombre: 'Grupo TensorIA',
   anio: 2026,
 };

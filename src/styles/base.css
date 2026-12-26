@@ -1,0 +1,153 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg-scene);
+  color: var(--ink-reading);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  scroll-padding-top: var(--header-height);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-scene);
+  color: var(--ink-reading);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-stretch: 100%;
+  font-variation-settings: 'wdth' 100;
+  overflow-x: clip;
+}
+
+img,
+svg,
+canvas,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-stretch: 125%;
+  font-variation-settings: 'wdth' 125;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+}
+
+p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1.5px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Foco visible y nunca obstruido por la cabecera (WCAG 2.2 SC 2.4.7 y 2.4.11) */
+:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 3px;
+}
+
+.band-light :focus-visible,
+.site-header.is-light-surface :focus-visible {
+  outline-color: var(--ink-reading);
+}
+
+/* Enlace de salto al contenido / omitir descenso (WCAG 2.2 SC 2.4.1) */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: var(--edge-left);
+  z-index: 100;
+  padding: 12px 18px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--brand-orange);
+  color: var(--bg-scene);
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 2px;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--ink-scene);
+  outline-offset: 3px;
+}
+
+/* Contenedor de alineación izquierda única compartida */
+.frame {
+  width: 100%;
+  padding-left: var(--edge-left);
+  padding-right: var(--edge-right);
+}
+
+.band {
+  position: relative;
+  z-index: 3;
+  overflow-x: clip;
+  padding-top: clamp(88px, 11vw, 152px);
+  padding-bottom: clamp(80px, 10vw, 136px);
+}
+
+.band-light {
+  background-color: var(--bg-reading);
+  color: var(--ink-reading);
+}
+
+.band-light a {
+  color: var(--ink-reading);
+  text-decoration: underline;
+}
+
+.band-light a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.band-dark {
+  background-color: var(--bg-scene);
+  color: var(--ink-scene);
+}
+
+.band-dark a {
+  color: var(--brand-blue);
+  text-decoration: underline;
+}
+
+.band-dark a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

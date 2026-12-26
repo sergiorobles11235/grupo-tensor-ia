@@ -1,6 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap, ScrollTrigger, useGSAP } from '../lib/gsapSetup';
 
+const DESCENT_PHASES = [
+  {
+    id: 'reconstruccion',
+    titulo: 'Reconstrucción',
+    texto:
+      'Nube real de 34,000 puntos reconstruida desde una sola cámara RGB a altitud emulada de 35 m.',
+  },
+  {
+    id: 'elevacion',
+    titulo: 'Elevación',
+    texto:
+      'Altura del terreno sobre el suelo, desde la plaza plana hasta copas y fachadas de 16 m.',
+  },
+  {
+    id: 'suelo',
+    titulo: 'Suelo y obstáculos',
+    texto:
+      'Separa el suelo firme en verde de los volúmenes elevados y las irregularidades del terreno.',
+  },
+  {
+    id: 'riesgo',
+    titulo: 'Riesgo',
+    texto:
+      'Proyecta la segmentación semántica sobre el volumen y descarta vehículos, vegetación y techos.',
+  },
+];
+
 function supportsWebGL() {
   try {
     const canvas = document.createElement('canvas');
@@ -46,7 +73,7 @@ export function LandingHero() {
       const mm = gsap.matchMedia();
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // Controla el descenso 3D de la nube de puntos mediante ScrollTrigger (ida y vuelta)
+        // Controla las 4 fases y el acercamiento final de la cámara mediante ScrollTrigger (ida y vuelta)
         ScrollTrigger.create({
           trigger: runwayRef.current,
           start: 'top top',
@@ -58,53 +85,41 @@ export function LandingHero() {
           },
         });
 
-        // Abre progresivamente el velo lateral mientras la cámara pasa de cenital a oblicua
+        // Retira el velo lateral conforme desciende para dejar el acercamiento final despejado
         gsap.fromTo(
           '.landing-scrim',
           { opacity: 1 },
           {
-            opacity: 0.56,
+            opacity: 0.14,
             ease: 'none',
             scrollTrigger: {
               trigger: runwayRef.current,
               start: 'top top',
-              end: '55% top',
+              end: '82% top',
               scrub: 0.5,
             },
           }
         );
 
-        // Desplazamiento horizontal sutil del titular al descender (reversible al subir)
-        gsap.fromTo(
-          '.landing-opening',
-          { xPercent: 0 },
-          {
-            xPercent: -4,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: runwayRef.current,
-              start: 'top top',
-              end: '42% top',
-              scrub: 0.5,
-            },
-          }
-        );
-
-        // Revelado por barrido horizontal (sin fade hacia arriba) del pie de la huella
-        gsap.fromTo(
-          '.landing-ground-caption',
-          { clipPath: 'inset(0% 100% 0% 0%)' },
-          {
-            clipPath: 'inset(0% 0% 0% 0%)',
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.landing-ground-caption',
-              start: 'top 96%',
-              end: 'bottom 88%',
-              scrub: 0.5,
-            },
-          }
-        );
+        // Solo las líneas de cada fase usan scrub; ningún texto lleva clipPath
+        const phaseRules = gsap.utils.toArray('.landing-phase-rule');
+        phaseRules.forEach((ruleEl) => {
+          gsap.fromTo(
+            ruleEl,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              transformOrigin: 'left center',
+              ease: 'none',
+              scrollTrigger: {
+                trigger: ruleEl.parentElement,
+                start: 'top 90%',
+                end: 'top 45%',
+                scrub: 0.5,
+              },
+            }
+          );
+        });
       });
 
       return () => mm.revert();
@@ -222,7 +237,7 @@ export function LandingHero() {
             Grupo TensorIA. Investigación aplicada y consultoría de ingeniería en IA.
           </p>
           <p className="landing-note">
-            Validado en simulación sobre secuencias urbanas.
+            Validado en simulación a altitud emulada de 35 m sobre secuencias urbanas.
           </p>
 
           <div className="landing-actions">
@@ -236,21 +251,29 @@ export function LandingHero() {
 
           {!staticMode && (
             <div className="landing-skip-row">
-              <span>Desplázate para descender a la huella de aterrizaje.</span>
+              <span>Desplázate para recorrer las cuatro fases hasta la huella de aterrizaje.</span>
               <a href="#trabajo">Saltar el descenso</a>
             </div>
           )}
         </div>
 
         {!staticMode && (
-          <div className="frame landing-ground-caption">
-            <p>
-              Nube real reconstruida sobre Tlaquepaque a 35 m emulados en simulación.
-            </p>
-            <p className="landing-ground-metric">
-              Suelo seguro y huella verificada de 2.4 m de diámetro.
-            </p>
-          </div>
+          <>
+            <ol className="frame landing-phases" aria-label="Fases del descenso sobre la nube 3D">
+              {DESCENT_PHASES.map((fase) => (
+                <li key={fase.id} className="landing-phase-stop">
+                  <div className="landing-phase-panel">
+                    <span className="landing-phase-rule" aria-hidden="true" />
+                    <p className="landing-phase-name">{fase.titulo}</p>
+                    <p className="landing-phase-text">{fase.texto}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            {/* Tramo final despejado: ningún texto tapa la huella de 2.4 m */}
+            <div className="landing-touchdown-clear" aria-hidden="true" />
+          </>
         )}
       </div>
     </section>

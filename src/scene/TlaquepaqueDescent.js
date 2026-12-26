@@ -12,6 +12,42 @@ function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+function viridis(t) {
+  const stops = [
+    [0.267, 0.005, 0.329],
+    [0.283, 0.141, 0.458],
+    [0.254, 0.265, 0.530],
+    [0.207, 0.372, 0.553],
+    [0.164, 0.471, 0.558],
+    [0.128, 0.567, 0.551],
+    [0.135, 0.659, 0.518],
+    [0.267, 0.749, 0.441],
+    [0.478, 0.821, 0.318],
+    [0.741, 0.873, 0.150],
+    [0.993, 0.906, 0.144],
+  ];
+  const u = clamp01(t) * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(u));
+  const f = u - idx;
+  return [
+    lerp(stops[idx][0], stops[idx + 1][0], f),
+    lerp(stops[idx][1], stops[idx + 1][1], f),
+    lerp(stops[idx][2], stops[idx + 1][2], f),
+  ];
+}
+
+function riskToRgb(r, cls) {
+  if (cls === 0 && r <= 0.35) {
+    // Suelo seguro en #2EE59D
+    return [0.180, 0.898, 0.616];
+  }
+  if (r <= 0.55) {
+    const k = clamp01((r - 0.35) / 0.20);
+    return [0.96, 0.65 - k * 0.32, 0.08];
+  }
+  return [0.94, 0.24, 0.22];
+}
+
 export function createTlaquepaqueDescent({
   container,
   buffer,
@@ -43,19 +79,22 @@ export function createTlaquepaqueDescent({
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07090b);
-  scene.fog = new THREE.FogExp2(0x07090b, 0.0052);
+  scene.fog = new THREE.FogExp2(0x07090b, 0.0046);
 
-  const camera = new THREE.PerspectiveCamera(42, width / height, 0.4, 320);
+  const camera = new THREE.PerspectiveCamera(42, width / height, 0.2, 320);
 
-  // Decodifica la nube binaria real de Tlaquepaque (orden determinista mezclado)
+  // Decodifica los 4 canales reales de Tlaquepaque (RGB, elevación Z, clase GPF, riesgo semántico)
   const totalPoints = meta.puntos;
   const pointCount = isMobile ? Math.min(12000, totalPoints) : totalPoints;
   const stride = meta.stride_bytes;
   const view = new DataView(buffer);
 
   const positions = new Float32Array(pointCount * 3);
-  const colors = new Float32Array(pointCount * 3);
-  const safeMask = new Float32Array(pointCount);
+  const colRgb = new Float32Array(pointCount * 3);
+  const colElev = new Float32Array(pointCount * 3);
+  const colGpf = new Float32Array(pointCount * 3);
+  const colRisk = new Float32Array(pointCount * 3);
+  const sizeBoost = new Float32Array(pointCount);
 
   const [minX, maxX] = meta.bounds.x;
   const [minY, maxY] = meta.bounds.y;
@@ -63,6 +102,9 @@ export function createTlaquepaqueDescent({
   const spanX = maxX - minX;
   const spanY = maxY - minY;
   const spanZ = maxZ - minZ;
+  const zLow = meta.z_p2_m ?? minZ;
+  const zHigh = meta.z_p98_m ?? maxZ;
+  const zSpan = Math.max(0.01, zHigh - zLow);
 
   for (let i = 0; i < pointCount; i += 1) {
     const off = i * stride;
@@ -75,44 +117,85 @@ export function createTlaquepaqueDescent({
     positions[i * 3 + 1] = z;
     positions[i * 3 + 2] = -y;
 
-    colors[i * 3] = view.getUint8(off + 6) / 255;
-    colors[i * 3 + 1] = view.getUint8(off + 7) / 255;
-    colors[i * 3 + 2] = view.getUint8(off + 8) / 255;
+    colRgb[i * 3] = view.getUint8(off + 6) / 255;
+    colRgb[i * 3 + 1] = view.getUint8(off + 7) / 255;
+    colRgb[i * 3 + 2] = view.getUint8(off + 8) / 255;
+
+    const ev = viridis((z - zLow) / zSpan);
+    colElev[i * 3] = ev[0];
+    colElev[i * 3 + 1] = ev[1];
+    colElev[i * 3 + 2] = ev[2];
 
     const flags = view.getUint8(off + 9);
-    safeMask[i] = flags & 1 ? 1.0 : 0.0;
+    const cls = flags & 3;
+    const risk = ((flags >> 2) & 63) / 63;
+
+    if (cls === 2) {
+      // Irregularidades 3-sigma
+      colGpf[i * 3] = 0.91;
+      colGpf[i * 3 + 1] = 0.47;
+      colGpf[i * 3 + 2] = 0.65;
+      sizeBoost[i] = 1.45;
+    } else if (cls === 1) {
+      // Obstáculos elevados 3D
+      colGpf[i * 3] = 0.92;
+      colGpf[i * 3 + 1] = 0.43;
+      colGpf[i * 3 + 2] = 0.12;
+      sizeBoost[i] = 1.05;
+    } else {
+      // Suelo firme en verde #2EE59D
+      colGpf[i * 3] = 0.180;
+      colGpf[i * 3 + 1] = 0.898;
+      colGpf[i * 3 + 2] = 0.616;
+      sizeBoost[i] = 0.96;
+    }
+
+    const rk = riskToRgb(risk, cls);
+    colRisk[i * 3] = rk[0];
+    colRisk[i * 3 + 1] = rk[1];
+    colRisk[i * 3 + 2] = rk[2];
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
-  geometry.setAttribute('aSafe', new THREE.BufferAttribute(safeMask, 1));
+  geometry.setAttribute('aColRgb', new THREE.BufferAttribute(colRgb, 3));
+  geometry.setAttribute('aColElev', new THREE.BufferAttribute(colElev, 3));
+  geometry.setAttribute('aColGpf', new THREE.BufferAttribute(colGpf, 3));
+  geometry.setAttribute('aColRisk', new THREE.BufferAttribute(colRisk, 3));
+  geometry.setAttribute('aBoost', new THREE.BufferAttribute(sizeBoost, 1));
 
   const uniforms = {
-    uSafeBlend: { value: 0.0 },
-    uBaseSize: { value: isMobile ? 210.0 : 255.0 },
+    uWrgb: { value: 1.0 },
+    uWelev: { value: 0.0 },
+    uWgpf: { value: 0.0 },
+    uWrisk: { value: 0.0 },
+    uBaseSize: { value: isMobile ? 210.0 : 250.0 },
     uPixelRatio: { value: renderer.getPixelRatio() },
   };
 
   const material = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: `
-      attribute vec3 aColor;
-      attribute float aSafe;
-      uniform float uSafeBlend;
+      attribute vec3 aColRgb;
+      attribute vec3 aColElev;
+      attribute vec3 aColGpf;
+      attribute vec3 aColRisk;
+      attribute float aBoost;
+      uniform float uWrgb;
+      uniform float uWelev;
+      uniform float uWgpf;
+      uniform float uWrisk;
       uniform float uBaseSize;
       uniform float uPixelRatio;
       varying vec3 vColor;
 
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        // #2EE59D reservado exclusivamente al suelo seguro verificado
-        vec3 safeGreen = vec3(0.180, 0.898, 0.616);
-        vec3 dimmed = aColor * mix(1.0, 0.72, uSafeBlend * (1.0 - aSafe));
-        vColor = mix(dimmed, safeGreen, uSafeBlend * aSafe * 0.62);
-
-        float dist = max(3.5, -mvPosition.z);
-        gl_PointSize = clamp((uBaseSize * uPixelRatio) / dist, 2.0, 14.0);
+        float wSum = max(0.0001, uWrgb + uWelev + uWgpf + uWrisk);
+        vColor = (aColRgb * uWrgb + aColElev * uWelev + aColGpf * uWgpf + aColRisk * uWrisk) / wSum;
+        float boost = mix(1.0, aBoost, uWgpf);
+        float dist = max(2.2, -mvPosition.z);
+        gl_PointSize = clamp((uBaseSize * boost * uPixelRatio) / dist, 2.0, 12.0);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -131,10 +214,9 @@ export function createTlaquepaqueDescent({
     depthTest: true,
   });
 
-  const pointCloud = new THREE.Points(geometry, material);
-  scene.add(pointCloud);
+  scene.add(new THREE.Points(geometry, material));
 
-  // Huella de aterrizaje verificada en simulación (radio total 1.2 m = 2.4 m diámetro)
+  // Huella de aterrizaje verificada en simulación (diámetro 2.4 m con margen, dron 1.2 m)
   const candX = meta.candidato_xyz_m[0];
   const candY = meta.candidato_xyz_m[2];
   const candZ = -meta.candidato_xyz_m[1];
@@ -150,7 +232,7 @@ export function createTlaquepaqueDescent({
   );
 
   const footprintGroup = new THREE.Group();
-  footprintGroup.position.set(candX, candY + 0.08, candZ);
+  footprintGroup.position.set(candX, candY + 0.06, candZ);
   footprintGroup.quaternion.copy(planeQuat);
 
   const fillMat = new THREE.MeshBasicMaterial({
@@ -160,7 +242,7 @@ export function createTlaquepaqueDescent({
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const fillGeom = new THREE.CircleGeometry(meta.radio_total_m, 64);
+  const fillGeom = new THREE.CircleGeometry(meta.radio_total_m, 72);
   const fillMesh = new THREE.Mesh(fillGeom, fillMat);
   fillMesh.rotation.x = -Math.PI / 2;
   footprintGroup.add(fillMesh);
@@ -173,13 +255,13 @@ export function createTlaquepaqueDescent({
     depthWrite: false,
   });
   const outerGeom = new THREE.RingGeometry(
-    meta.radio_total_m - 0.07,
-    meta.radio_total_m + 0.05,
-    64
+    meta.radio_total_m - 0.05,
+    meta.radio_total_m + 0.04,
+    72
   );
   const outerMesh = new THREE.Mesh(outerGeom, outerMat);
   outerMesh.rotation.x = -Math.PI / 2;
-  outerMesh.position.y = 0.02;
+  outerMesh.position.y = 0.015;
   footprintGroup.add(outerMesh);
 
   const innerMat = new THREE.MeshBasicMaterial({
@@ -190,13 +272,13 @@ export function createTlaquepaqueDescent({
     depthWrite: false,
   });
   const innerGeom = new THREE.RingGeometry(
-    meta.radio_uav_m - 0.03,
-    meta.radio_uav_m + 0.03,
-    48
+    meta.radio_uav_m - 0.025,
+    meta.radio_uav_m + 0.025,
+    64
   );
   const innerMesh = new THREE.Mesh(innerGeom, innerMat);
   innerMesh.rotation.x = -Math.PI / 2;
-  innerMesh.position.y = 0.03;
+  innerMesh.position.y = 0.025;
   footprintGroup.add(innerMesh);
 
   scene.add(footprintGroup);
@@ -206,24 +288,74 @@ export function createTlaquepaqueDescent({
   let rafId = 0;
   let disposed = false;
 
+  function computeCloseRadius() {
+    // Acerca la cámara para que la huella de 2.4 m ocupe ~1/3 del ancho del viewport
+    const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+    const halfTanV = Math.tan(vFovRad / 2);
+    const footprintDiameter = meta.radio_total_m * 2;
+    const widthFraction = camera.aspect < 0.85 ? 0.38 : 0.33;
+    const safeAspect = Math.max(0.45, camera.aspect);
+    return footprintDiameter / (2 * halfTanV * safeAspect * widthFraction);
+  }
+
   function renderForProgress(p) {
-    // Etapa A (0 -> 0.55): de vista cenital a oblicua sobre la calle de Tlaquepaque
-    const tTilt = easeInOutCubic(clamp01(p / 0.55));
-    // Etapa B (0.48 -> 1.0): descenso hacia la huella verificada en la plaza
-    const tDescend = easeInOutCubic(clamp01((p - 0.48) / 0.52));
+    const closeR = computeCloseRadius();
+    const startTx = camera.aspect < 0.85 ? -1.0 : -7.0;
 
-    // Desplaza el encuadre ligeramente a la derecha en escritorio para equilibrar el texto izquierdo
-    const startTx = isMobile ? -1.0 : -7.5;
-    const midTx = isMobile ? -0.5 : -3.5;
-    const endTx = isMobile ? candX : candX - 1.4;
+    // 5 hitos de cámara ligados a las 4 fases + acercamiento final a la huella:
+    // 0.00 -> 0.28: Reconstrucción (cenital -> oblicua)
+    // 0.28 -> 0.48: Elevación (órbita lateral)
+    // 0.48 -> 0.66: Suelo y obstáculos
+    // 0.66 -> 0.84: Riesgo y aproximación a la plaza
+    // 0.84 -> 1.00: Acercamiento final (huella ~1/3 del ancho, centrada y despejada)
+    let tx;
+    let ty;
+    let tz;
+    let elevDeg;
+    let azimDeg;
+    let radius;
 
-    const tx = lerp(lerp(startTx, midTx, tTilt), endTx, tDescend);
-    const ty = lerp(lerp(0.6, 2.2, tTilt), candY + 0.4, tDescend);
-    const tz = lerp(lerp(2.0, 4.5, tTilt), candZ, tDescend);
-
-    const elevDeg = lerp(lerp(82, 33, tTilt), 25, tDescend);
-    const azimDeg = lerp(lerp(0, -24, tTilt), -28, tDescend);
-    const radius = lerp(lerp(isMobile ? 64 : 56, isMobile ? 54 : 47, tTilt), isMobile ? 16.5 : 13.0, tDescend);
+    if (p < 0.28) {
+      const k = easeInOutCubic(p / 0.28);
+      tx = lerp(startTx, -2.5, k);
+      ty = lerp(0.5, 2.6, k);
+      tz = lerp(2.0, 2.5, k);
+      elevDeg = lerp(82, 34, k);
+      azimDeg = lerp(0, -24, k);
+      radius = lerp(camera.aspect < 0.85 ? 64 : 56, camera.aspect < 0.85 ? 56 : 48, k);
+    } else if (p < 0.48) {
+      const k = easeInOutCubic((p - 0.28) / 0.20);
+      tx = lerp(-2.5, -1.0, k);
+      ty = lerp(2.6, 3.2, k);
+      tz = lerp(2.5, 3.5, k);
+      elevDeg = lerp(34, 30, k);
+      azimDeg = lerp(-24, 20, k);
+      radius = lerp(camera.aspect < 0.85 ? 56 : 48, camera.aspect < 0.85 ? 54 : 46, k);
+    } else if (p < 0.66) {
+      const k = easeInOutCubic((p - 0.48) / 0.18);
+      tx = lerp(-1.0, candX * 0.45, k);
+      ty = lerp(3.2, 2.0, k);
+      tz = lerp(3.5, candZ * 0.52, k);
+      elevDeg = lerp(30, 35, k);
+      azimDeg = lerp(20, -10, k);
+      radius = lerp(camera.aspect < 0.85 ? 54 : 46, camera.aspect < 0.85 ? 46 : 38, k);
+    } else if (p < 0.84) {
+      const k = easeInOutCubic((p - 0.66) / 0.18);
+      tx = lerp(candX * 0.45, candX, k);
+      ty = lerp(2.0, candY + 0.4, k);
+      tz = lerp(candZ * 0.52, candZ, k);
+      elevDeg = lerp(35, 36, k);
+      azimDeg = lerp(-10, -22, k);
+      radius = lerp(camera.aspect < 0.85 ? 46 : 38, Math.max(closeR * 2.2, 18), k);
+    } else {
+      const k = easeInOutCubic((p - 0.84) / 0.16);
+      tx = candX;
+      ty = lerp(candY + 0.4, candY + 0.08, k);
+      tz = candZ;
+      elevDeg = lerp(36, 40, k);
+      azimDeg = lerp(-22, -16, k);
+      radius = lerp(Math.max(closeR * 2.2, 18), closeR, k);
+    }
 
     const er = THREE.MathUtils.degToRad(elevDeg);
     const ar = THREE.MathUtils.degToRad(azimDeg);
@@ -235,13 +367,22 @@ export function createTlaquepaqueDescent({
     );
     camera.lookAt(tx, ty, tz);
 
-    uniforms.uSafeBlend.value = easeInOutCubic(clamp01((p - 0.18) / 0.46));
-    uniforms.uBaseSize.value = lerp(isMobile ? 215 : 255, isMobile ? 175 : 205, tDescend);
+    // Mezcla suave entre los 4 modos reales de color
+    const tElevIn = easeInOutCubic(clamp01((p - 0.25) / 0.08));
+    const tGpfIn = easeInOutCubic(clamp01((p - 0.45) / 0.08));
+    const tRiskIn = easeInOutCubic(clamp01((p - 0.63) / 0.08));
+    const tFinalRgb = easeInOutCubic(clamp01((p - 0.84) / 0.12));
 
-    const fpVis = easeInOutCubic(clamp01((p - 0.56) / 0.28));
-    fillMat.opacity = fpVis * 0.28;
+    uniforms.uWrgb.value = (1 - tElevIn) + tFinalRgb * 0.62;
+    uniforms.uWelev.value = tElevIn * (1 - tGpfIn);
+    uniforms.uWgpf.value = tGpfIn * (1 - tRiskIn);
+    uniforms.uWrisk.value = tRiskIn * (1 - tFinalRgb * 0.62);
+    uniforms.uBaseSize.value = lerp(isMobile ? 210 : 250, isMobile ? 115 : 105, easeInOutCubic(clamp01((p - 0.72) / 0.28)));
+
+    const fpVis = easeInOutCubic(clamp01((p - 0.74) / 0.16));
+    fillMat.opacity = fpVis * 0.26;
     outerMat.opacity = fpVis * 0.96;
-    innerMat.opacity = fpVis * 0.88;
+    innerMat.opacity = fpVis * 0.90;
     footprintGroup.visible = fpVis > 0.01;
 
     renderer.render(scene, camera);
@@ -258,7 +399,7 @@ export function createTlaquepaqueDescent({
       return;
     }
 
-    currentProgress += delta * 0.16;
+    currentProgress += delta * 0.18;
     renderForProgress(currentProgress);
     rafId = requestAnimationFrame(step);
   }

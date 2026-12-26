@@ -96,12 +96,12 @@
   cursor: pointer;
 }
 
-/* Portada y pista de descenso con scroll nativo */
+/* Portada y pista de descenso con 4 fases + acercamiento despejado a la huella */
 .landing-runway {
   position: relative;
   background-color: var(--bg-scene);
   color: var(--ink-scene);
-  min-height: 300vh;
+  min-height: 460vh;
 }
 
 .landing-runway.is-static {
@@ -179,8 +179,7 @@
   margin-top: -100svh;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  min-height: 300vh;
+  min-height: 460vh;
   pointer-events: none;
 }
 
@@ -279,32 +278,75 @@
   text-decoration: underline;
 }
 
-.landing-ground-caption {
-  padding-top: 24px;
-  padding-bottom: clamp(56px, 9vh, 96px);
+.landing-phases {
+  list-style: none;
+  margin: 0;
+  padding-top: 12vh;
+  padding-bottom: 12vh;
+  display: flex;
+  flex-direction: column;
+  gap: 44vh;
+}
+
+.landing-phase-stop {
+  display: flex;
+  justify-content: flex-start;
   pointer-events: auto;
 }
 
-.landing-ground-caption p {
-  font-size: 0.9375rem;
-  color: var(--ink-scene);
-  max-width: 66ch;
+.landing-phase-panel {
+  max-width: 36ch;
+  padding: 16px 20px;
+  background-color: rgba(7, 9, 11, 0.84);
+  backdrop-filter: blur(8px);
+  border-left: 2px solid var(--brand-blue);
 }
 
-.landing-ground-metric {
+.landing-phase-rule {
+  display: block;
+  width: 100%;
+  height: 1px;
+  margin-bottom: 12px;
+  background-color: var(--rule-dark);
+}
+
+.landing-phase-name {
+  font-family: var(--font-sans);
+  font-stretch: 125%;
+  font-variation-settings: 'wdth' 125;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--ink-scene);
+}
+
+.landing-phase-text {
   margin-top: 6px;
-  font-size: 0.875rem;
-  color: var(--safe-green);
+  font-size: 0.9375rem;
+  line-height: 1.48;
+  color: var(--ink-scene-muted);
+}
+
+.landing-touchdown-clear {
+  height: 110svh;
+  pointer-events: none;
 }
 
 /* Móvil: recorrido más corto y navegación simple */
 @media (max-width: 767px) {
   .landing-runway {
-    min-height: 190vh;
+    min-height: 320vh;
   }
 
   .landing-flow {
-    min-height: 190vh;
+    min-height: 320vh;
+  }
+
+  .landing-phases {
+    gap: 28vh;
+  }
+
+  .landing-touchdown-clear {
+    height: 92svh;
   }
 
   .landing-scrim {

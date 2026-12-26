@@ -9,35 +9,33 @@ export function EquipoSection() {
     () => {
       const mm = gsap.matchMedia();
 
+      // Scrub solo sobre fotografía y líneas estructurales; nunca recorta texto ni monogramas
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // Apertura de obturador sobre los tres marcos 4:5 (ida y vuelta con scroll)
         gsap.fromTo(
-          '.portrait-frame',
-          { clipPath: 'inset(12% 0% 12% 0%)' },
+          '.portrait-frame.has-photo',
+          { clipPath: 'inset(10% 0% 10% 0%)' },
           {
             clipPath: 'inset(0% 0% 0% 0%)',
-            stagger: 0.14,
             ease: 'none',
             scrollTrigger: {
               trigger: '.team-list',
               start: 'top 92%',
-              end: 'top 42%',
+              end: 'top 44%',
               scrub: 0.6,
             },
           }
         );
 
         gsap.fromTo(
-          '.portrait-media-inner',
+          '.portrait-img',
           { scale: 1.1 },
           {
             scale: 1,
-            stagger: 0.14,
             ease: 'none',
             scrollTrigger: {
               trigger: '.team-list',
               start: 'top 92%',
-              end: 'top 42%',
+              end: 'top 44%',
               scrub: 0.6,
             },
           }
@@ -53,24 +51,8 @@ export function EquipoSection() {
             ease: 'none',
             scrollTrigger: {
               trigger: '.team-list',
-              start: 'top 86%',
-              end: 'top 44%',
-              scrub: 0.6,
-            },
-          }
-        );
-
-        gsap.fromTo(
-          '.portrait-initials',
-          { clipPath: 'inset(0% 100% 0% 0%)' },
-          {
-            clipPath: 'inset(0% 0% 0% 0%)',
-            stagger: 0.16,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.team-list',
-              start: 'top 82%',
-              end: 'top 42%',
+              start: 'top 88%',
+              end: 'top 46%',
               scrub: 0.6,
             },
           }
@@ -106,10 +88,10 @@ export function EquipoSection() {
             const tieneEnlaces = Boolean(persona.github || persona.linkedin);
             return (
               <li key={persona.nombre} className="team-member">
-                <div className="portrait-frame">
+                <div className={`portrait-frame${persona.foto ? ' has-photo' : ''}`}>
                   {persona.foto ? (
                     <img
-                      className="portrait-img portrait-media-inner"
+                      className="portrait-img"
                       src={persona.foto}
                       alt={`Retrato de ${persona.nombre}`}
                       width="800"
@@ -119,17 +101,11 @@ export function EquipoSection() {
                     />
                   ) : (
                     <div
-                      className={`portrait-plate portrait-media-inner is-${persona.acento}`}
-                      role="img"
-                      aria-label={`Lámina provisional de ${persona.nombre}`}
+                      className={`portrait-plate is-${persona.acento}`}
+                      aria-hidden="true"
                     >
-                      <span className="portrait-plate-rule" aria-hidden="true" />
-                      <div className="portrait-plate-foot">
-                        <span className="portrait-initials" aria-hidden="true">
-                          {persona.siglas}
-                        </span>
-                        <span className="portrait-caption">Retrato por integrar</span>
-                      </div>
+                      <span className="portrait-plate-rule" />
+                      <span className="portrait-initials">{persona.siglas}</span>
                     </div>
                   )}
                 </div>
@@ -137,7 +113,7 @@ export function EquipoSection() {
                 <h3 className="member-name">{persona.nombre}</h3>
                 <p className="member-phrase">{persona.frase}</p>
 
-                {tieneEnlaces ? (
+                {tieneEnlaces && (
                   <div className="member-links">
                     {persona.github && (
                       <a href={persona.github} target="_blank" rel="noopener noreferrer">
@@ -150,8 +126,6 @@ export function EquipoSection() {
                       </a>
                     )}
                   </div>
-                ) : (
-                  <p className="member-links-pending">GitHub y LinkedIn por agregar</p>
                 )}
               </li>
             );

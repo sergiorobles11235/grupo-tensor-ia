@@ -13,8 +13,8 @@ export function QueHacemosSection({ onSelectContactBranch }) {
     () => {
       const mm = gsap.matchMedia();
 
+      // Solo líneas con scrub; ningún texto lleva clipPath
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        // Trazado de reglas superiores (#38BDF8 y #F97316) controlado por scroll
         gsap.fromTo(
           '.practice-top-rule',
           { scaleX: 0 },
@@ -32,7 +32,6 @@ export function QueHacemosSection({ onSelectContactBranch }) {
           }
         );
 
-        // Barra vertical naranja y barrido horizontal sobre la frase de honestidad
         gsap.fromTo(
           '.practice-pullout-bar',
           { scaleY: 0 },
@@ -45,54 +44,6 @@ export function QueHacemosSection({ onSelectContactBranch }) {
               start: 'top 92%',
               end: 'top 56%',
               scrub: 0.6,
-            },
-          }
-        );
-
-        gsap.fromTo(
-          '.practice-pullout-lead',
-          { clipPath: 'inset(0% 100% 0% 0%)' },
-          {
-            clipPath: 'inset(0% 0% 0% 0%)',
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.practice-pullout',
-              start: 'top 90%',
-              end: 'top 54%',
-              scrub: 0.6,
-            },
-          }
-        );
-      });
-
-      // Desfase vertical opuesto (cizalladura sutil) solo en escritorio
-      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => {
-        gsap.fromTo(
-          '.practice-column.is-blue',
-          { y: 24 },
-          {
-            y: -20,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.practice-grid',
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 0.7,
-            },
-          }
-        );
-
-        gsap.fromTo(
-          '.practice-column.is-orange',
-          { y: -18 },
-          {
-            y: 22,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: '.practice-grid',
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: 0.7,
             },
           }
         );

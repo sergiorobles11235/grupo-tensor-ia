@@ -140,32 +140,33 @@
   }
 }
 
-/* Escenario del proyecto activo */
+/* Escenario del proyecto activo (sin repetir título) */
 .case-stage {
-  margin-top: clamp(48px, 6vw, 80px);
+  margin-top: clamp(32px, 4.5vw, 52px);
   max-width: 1220px;
 }
 
-.case-stage-head {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.case-stage-title {
-  font-size: clamp(1.85rem, 3.2vw, 2.75rem);
-  font-weight: 700;
-  color: var(--ink-reading);
-}
-
 .case-stage-summary {
-  font-size: clamp(1rem, 1.3vw, 1.1875rem);
+  font-size: clamp(1.0625rem, 1.35vw, 1.25rem);
   color: var(--ink-reading-muted);
-  max-width: 64ch;
+  max-width: 66ch;
+}
+
+/* Video fijo a la izquierda y pasos del método sincronizados a la derecha */
+.case-method-split {
+  margin-top: clamp(28px, 4vw, 44px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+  gap: clamp(32px, 4.5vw, 60px);
+  align-items: start;
+}
+
+.case-video-sticky {
+  position: sticky;
+  top: calc(var(--header-height) + 28px);
 }
 
 .case-media {
-  margin-top: 28px;
   width: 100%;
   overflow: hidden;
   background-color: var(--bg-scene);
@@ -179,6 +180,106 @@
   border: 0;
   background-color: var(--bg-scene);
   object-fit: cover;
+}
+
+.case-video-caption {
+  margin-top: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-reading-muted);
+}
+
+.case-method-steps {
+  display: flex;
+  flex-direction: column;
+}
+
+.method-column-heading {
+  font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+  font-weight: 700;
+  color: var(--ink-reading);
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ink-reading);
+}
+
+.method-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.method-step {
+  position: relative;
+  padding: 24px 0 24px 20px;
+  border-bottom: 1px solid var(--rule-light);
+}
+
+.method-step-track {
+  position: absolute;
+  top: 24px;
+  bottom: 24px;
+  left: 0;
+  width: 3px;
+  background-color: var(--rule-light);
+}
+
+.method-step-bar {
+  position: absolute;
+  top: 24px;
+  bottom: 24px;
+  left: 0;
+  width: 3px;
+  background-color: var(--ink-reading);
+}
+
+.method-step-trigger {
+  width: 100%;
+  padding: 0;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.method-step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.method-step-title {
+  font-family: var(--font-sans);
+  font-stretch: 118%;
+  font-variation-settings: 'wdth' 118;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #4a5552;
+}
+
+.method-step.is-current .method-step-title {
+  color: var(--ink-reading);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.method-step-time {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-reading-muted);
+  white-space: nowrap;
+}
+
+.method-step-desc {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink-reading);
 }
 
 /* Banda de tres cifras verificadas en gran escala */
@@ -254,6 +355,10 @@
 
 .case-editorial-block.is-limits {
   padding-left: 20px;
+}
+
+.case-editorial-wide {
+  grid-column: 1 / -1;
 }
 
 .case-limits-bar {
@@ -584,6 +689,41 @@
   color: var(--ink-reading-muted);
 }
 
+/* Escenario con círculo que se cierra alrededor del formulario */
+.contact-ring-stage {
+  position: relative;
+  padding: clamp(28px, 4vw, 48px);
+}
+
+.contact-ring-svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(114%, 680px);
+  height: auto;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.contact-ring-guide {
+  stroke: rgba(56, 189, 248, 0.22);
+  stroke-width: 1.25;
+}
+
+.contact-ring-progress {
+  stroke: var(--brand-orange);
+  stroke-width: 2.5;
+  stroke-linecap: butt;
+}
+
+.contact-form-surface {
+  position: relative;
+  z-index: 1;
+  background-color: rgba(7, 9, 11, 0.86);
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--rule-dark);
+}
+
 .contact-form {
   display: flex;
   flex-direction: column;
@@ -715,6 +855,14 @@
 
 /* Adaptación a tableta y móvil */
 @media (max-width: 1023px) {
+  .case-method-split {
+    grid-template-columns: 1fr;
+  }
+
+  .case-video-sticky {
+    position: static;
+  }
+
   .case-metrics {
     grid-template-columns: 1fr;
   }
@@ -735,6 +883,14 @@
 
   .contact-columns {
     grid-template-columns: 1fr;
+  }
+
+  .contact-ring-stage {
+    padding: 20px 0;
+  }
+
+  .contact-ring-svg {
+    width: min(96%, 460px);
   }
 }
 

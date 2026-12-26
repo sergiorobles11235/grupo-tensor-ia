@@ -3,6 +3,9 @@ import { gsap, useGSAP } from '../lib/gsapSetup';
 import { WEB3FORMS_ACCESS_KEY } from '../config';
 import { OPCIONES_CONTACTO } from '../data/contenido';
 
+const RING_RADIUS = 296;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
 export function ContactoSection({ branchId, onBranchChange }) {
   const sectionRef = useRef(null);
   const [nombre, setNombre] = useState('');
@@ -21,35 +24,17 @@ export function ContactoSection({ branchId, onBranchChange }) {
     () => {
       const mm = gsap.matchMedia();
 
-      // Barrido horizontal del titular al entrar al cierre oscuro
+      // Círculo que se cierra y se contrae alrededor del formulario al llegar al cierre
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.fromTo(
-          '.contact-left .band-title',
-          { clipPath: 'inset(0% 42% 0% 0%)' },
+          '.contact-ring-progress',
+          { strokeDashoffset: RING_CIRCUMFERENCE },
           {
-            clipPath: 'inset(0% 0% 0% 0%)',
+            strokeDashoffset: 0,
             ease: 'none',
             scrollTrigger: {
               trigger: sectionRef.current,
-              start: 'top 94%',
-              end: 'top 58%',
-              scrub: 0.6,
-            },
-          }
-        );
-      });
-
-      // Convergencia horizontal de ambas columnas al llegar al final de la página
-      mm.add('(prefers-reduced-motion: no-preference) and (min-width: 1024px)', () => {
-        gsap.fromTo(
-          '.contact-left',
-          { x: -32 },
-          {
-            x: 0,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: sectionRef.current,
-              start: 'top 95%',
+              start: 'top 92%',
               end: 'bottom bottom',
               scrub: 0.6,
             },
@@ -57,14 +42,15 @@ export function ContactoSection({ branchId, onBranchChange }) {
         );
 
         gsap.fromTo(
-          '.contact-right',
-          { x: 32 },
+          '.contact-ring-svg',
+          { scale: 1.24, rotation: -30 },
           {
-            x: 0,
+            scale: 1,
+            rotation: 0,
             ease: 'none',
             scrollTrigger: {
               trigger: sectionRef.current,
-              start: 'top 95%',
+              start: 'top 92%',
               end: 'bottom bottom',
               scrub: 0.6,
             },
@@ -180,95 +166,121 @@ export function ContactoSection({ branchId, onBranchChange }) {
           </div>
 
           <div className="contact-right">
-            {submitted ? (
-              <div className="contact-confirmation" role="status" aria-live="polite">
-                <h3>Mensaje enviado</h3>
-                <p>
-                  Recibimos tu solicitud de {submitted.tipo.toLowerCase()}, {submitted.nombre}.
-                  Responderemos a {submitted.correo}.
-                </p>
-                <button
-                  type="button"
-                  className="btn-secondary-dark"
-                  onClick={() => setSubmitted(null)}
-                >
-                  Enviar otro mensaje
-                </button>
-              </div>
-            ) : (
-              <form className="contact-form" onSubmit={handleSubmit} noValidate>
-                <input
-                  type="checkbox"
-                  name="botcheck"
-                  checked={botcheck}
-                  onChange={(e) => setBotcheck(e.target.checked)}
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="sr-only"
+            <div className="contact-ring-stage">
+              <svg
+                className="contact-ring-svg"
+                viewBox="0 0 640 640"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle
+                  className="contact-ring-guide"
+                  cx="320"
+                  cy="320"
+                  r={RING_RADIUS}
                 />
+                <circle
+                  className="contact-ring-progress"
+                  cx="320"
+                  cy="320"
+                  r={RING_RADIUS}
+                  strokeDasharray={RING_CIRCUMFERENCE}
+                  strokeDashoffset="0"
+                />
+              </svg>
 
-                <div className="form-field">
-                  <label htmlFor="gt-nombre">Nombre</label>
-                  <input
-                    id="gt-nombre"
-                    type="text"
-                    autoComplete="name"
-                    placeholder="Nombre y apellido"
-                    value={nombre}
-                    onChange={(e) => setNombre(e.target.value)}
-                    required
-                  />
-                </div>
+              <div className="contact-form-surface">
+                {submitted ? (
+                  <div className="contact-confirmation" role="status" aria-live="polite">
+                    <h3>Mensaje enviado</h3>
+                    <p>
+                      Recibimos tu solicitud de {submitted.tipo.toLowerCase()}, {submitted.nombre}.
+                      Responderemos a {submitted.correo}.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-secondary-dark"
+                      onClick={() => setSubmitted(null)}
+                    >
+                      Enviar otro mensaje
+                    </button>
+                  </div>
+                ) : (
+                  <form className="contact-form" onSubmit={handleSubmit} noValidate>
+                    <input
+                      type="checkbox"
+                      name="botcheck"
+                      checked={botcheck}
+                      onChange={(e) => setBotcheck(e.target.checked)}
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      className="sr-only"
+                    />
 
-                <div className="form-field">
-                  <label htmlFor="gt-correo">Correo electrónico</label>
-                  <input
-                    id="gt-correo"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="nombre@organizacion.com"
-                    value={correo}
-                    onChange={(e) => setCorreo(e.target.value)}
-                    required
-                  />
-                </div>
+                    <div className="form-field">
+                      <label htmlFor="gt-nombre">Nombre</label>
+                      <input
+                        id="gt-nombre"
+                        type="text"
+                        autoComplete="name"
+                        placeholder="Nombre y apellido"
+                        value={nombre}
+                        onChange={(e) => setNombre(e.target.value)}
+                        required
+                      />
+                    </div>
 
-                <div className="form-field">
-                  <label htmlFor="gt-organizacion">Organización o institución (opcional)</label>
-                  <input
-                    id="gt-organizacion"
-                    type="text"
-                    autoComplete="organization"
-                    placeholder="Empresa, universidad o laboratorio"
-                    value={organizacion}
-                    onChange={(e) => setOrganizacion(e.target.value)}
-                  />
-                </div>
+                    <div className="form-field">
+                      <label htmlFor="gt-correo">Correo electrónico</label>
+                      <input
+                        id="gt-correo"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="nombre@organizacion.com"
+                        value={correo}
+                        onChange={(e) => setCorreo(e.target.value)}
+                        required
+                      />
+                    </div>
 
-                <div className="form-field">
-                  <label htmlFor="gt-mensaje">Contexto técnico</label>
-                  <textarea
-                    id="gt-mensaje"
-                    rows={5}
-                    placeholder={activeOption.placeholder}
-                    value={mensaje}
-                    onChange={(e) => setMensaje(e.target.value)}
-                    required
-                  />
-                </div>
+                    <div className="form-field">
+                      <label htmlFor="gt-organizacion">Organización o institución (opcional)</label>
+                      <input
+                        id="gt-organizacion"
+                        type="text"
+                        autoComplete="organization"
+                        placeholder="Empresa, universidad o laboratorio"
+                        value={organizacion}
+                        onChange={(e) => setOrganizacion(e.target.value)}
+                      />
+                    </div>
 
-                {error && (
-                  <p className="form-error" role="alert">
-                    {error}
-                  </p>
+                    <div className="form-field">
+                      <label htmlFor="gt-mensaje">Contexto técnico</label>
+                      <textarea
+                        id="gt-mensaje"
+                        rows={5}
+                        placeholder={activeOption.placeholder}
+                        value={mensaje}
+                        onChange={(e) => setMensaje(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    {error && (
+                      <p className="form-error" role="alert">
+                        {error}
+                      </p>
+                    )}
+
+                    <button type="submit" className="btn-submit" disabled={sending}>
+                      {sending ? 'Enviando mensaje...' : 'Enviar mensaje'}
+                    </button>
+                  </form>
                 )}
-
-                <button type="submit" className="btn-submit" disabled={sending}>
-                  {sending ? 'Enviando mensaje...' : 'Enviar mensaje'}
-                </button>
-              </form>
-            )}
+              </div>
+            </div>
           </div>
         </div>
       </div>

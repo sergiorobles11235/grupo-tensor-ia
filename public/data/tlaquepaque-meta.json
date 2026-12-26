@@ -1,5 +1,5 @@
 {
-  "escena": "Tlaquepaque (35 m)",
+  "escena": "Tlaquepaque (altitud emulada de 35 m)",
   "etiqueta": "Resultado en simulación",
   "cuadro": 180,
   "altitud_emulada_m": 35,
@@ -19,6 +19,8 @@
       17.58
     ]
   },
+  "z_p2_m": -0.37,
+  "z_p98_m": 15.94,
   "candidato_xyz_m": [
     0.576,
     -14.794,

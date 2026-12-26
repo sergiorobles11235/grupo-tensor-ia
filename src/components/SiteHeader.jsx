@@ -37,7 +37,7 @@ export function SiteHeader() {
         const rect = el.getBoundingClientRect();
         if (rect.top <= probeY && rect.bottom > probeY) {
           nextSurface = el.getAttribute('data-band') || 'dark';
-          nextActive = el.id || 'inicio';
+          nextActive = el.getAttribute('data-nav-id') || el.id || 'inicio';
           break;
         }
       }

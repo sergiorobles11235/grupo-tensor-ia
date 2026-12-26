@@ -636,73 +636,185 @@
 }
 
 /* =========================================================
-   CONTACTO: Cierre oscuro #07090B con dron 3D sobre la nube real
+   CONTACTO: Escena final a pantalla completa (continuacion de portada)
    ========================================================= */
+.contact-band {
+  position: relative;
+  z-index: 3;
+  background-color: var(--bg-scene);
+  color: var(--ink-scene);
+  overflow-x: clip;
+}
+
+.contact-band a {
+  color: var(--brand-blue);
+  text-decoration: underline;
+}
+
+.contact-backdrop {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100svh;
+  z-index: 0;
+  overflow: hidden;
+  background-color: var(--bg-scene);
+}
+
+.contact-band.is-static .contact-backdrop {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.contact-fallback-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.22;
+  transition: opacity 0.25s ease;
+}
+
+.contact-fallback-img.is-hidden {
+  opacity: 0;
+}
+
+.contact-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.contact-canvas-host canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.contact-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 38% 58%,
+    rgba(7, 9, 11, 0.36) 0%,
+    rgba(7, 9, 11, 0.88) 72%,
+    rgba(7, 9, 11, 0.96) 100%
+  );
+  opacity: 0.72;
+}
+
+.contact-band:not(.is-static) .contact-backdrop-scrim {
+  opacity: 0.08;
+}
+
+.contact-safe-cue {
+  position: absolute;
+  left: var(--edge-left);
+  right: var(--edge-right);
+  bottom: clamp(32px, 7vh, 72px);
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.contact-safe-cue.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.contact-safe-cue-text {
+  display: inline-block;
+  padding: 10px 16px;
+  background-color: rgba(7, 9, 11, 0.86);
+  border-left: 3px solid var(--safe-green);
+  color: var(--safe-green);
+  font-family: var(--font-sans);
+  font-stretch: 125%;
+  font-variation-settings: 'wdth' 125;
+  font-size: var(--fs-3);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.contact-skip-btn {
+  position: absolute;
+  right: var(--edge-right);
+  bottom: clamp(24px, 4.5vh, 44px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  background-color: rgba(7, 9, 11, 0.88);
+  border: 1px solid var(--brand-blue);
+  border-radius: 2px;
+  color: var(--brand-blue);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.contact-skip-btn:hover {
+  background-color: rgba(56, 189, 248, 0.14);
+}
+
+.contact-scroll-content {
+  position: relative;
+  z-index: 2;
+  margin-top: -100svh;
+  pointer-events: none;
+}
+
+.contact-band.is-static .contact-scroll-content {
+  margin-top: 0;
+  pointer-events: auto;
+}
+
+/* 2.25 pantallas de pista antes de que el formulario entre en cuadro (cero traslapes en degradacion) */
+.contact-runway-spacer {
+  height: 220vh;
+  pointer-events: none;
+}
+
+.contact-foreground {
+  position: relative;
+  pointer-events: auto;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  padding-top: calc(var(--header-height) + clamp(36px, 5vw, 64px));
+  padding-bottom: clamp(64px, 8vw, 112px);
+}
+
+.contact-band.is-static .contact-foreground {
+  min-height: auto;
+  padding-top: clamp(84px, 10vw, 128px);
+}
+
+.contact-safe-eyebrow {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding-left: 12px;
+  border-left: 3px solid var(--safe-green);
+  color: var(--safe-green);
+  font-size: var(--fs-1);
+  font-weight: 700;
+}
+
 .contact-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: clamp(44px, 6vw, 96px);
   max-width: 1220px;
   align-items: start;
-}
-
-.contact-drone-stage {
-  position: relative;
-  margin-top: 28px;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  background-color: var(--bg-scene);
-  border: 1px solid var(--rule-dark);
-  pointer-events: none;
-}
-
-.contact-drone-fallback {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.72;
-  transition: opacity 0.25s ease;
-}
-
-.contact-drone-fallback.is-hidden {
-  opacity: 0;
-}
-
-.contact-drone-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.contact-drone-canvas canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.contact-safe-badge {
-  position: absolute;
-  left: 16px;
-  bottom: 16px;
-  z-index: 2;
-  padding: 8px 12px;
-  background-color: rgba(7, 9, 11, 0.86);
-  border-left: 3px solid var(--safe-green);
-  color: var(--safe-green);
-  font-size: var(--fs-1);
-  font-weight: 600;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-
-.contact-safe-badge.is-visible {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 .contact-options {
@@ -737,7 +849,7 @@
   border: 1.5px solid #6f7c79;
   border-radius: 2px;
   cursor: pointer;
-  background-color: transparent;
+  background-color: rgba(11, 15, 19, 0.92);
   color: var(--ink-scene);
 }
 
@@ -789,7 +901,8 @@
 
 .contact-form-surface {
   position: relative;
-  background-color: #0d1115;
+  background-color: rgba(11, 15, 19, 0.92);
+  backdrop-filter: blur(8px);
   padding: clamp(24px, 3.2vw, 36px);
   border: 1px solid var(--rule-dark);
 }
@@ -978,6 +1091,16 @@
     gap: 40px;
   }
 
+  /* ~1.5 pantallas limpias en movil antes de que entre el formulario */
+  .contact-runway-spacer {
+    height: 162vh;
+  }
+
+  .contact-foreground {
+    min-height: auto;
+    align-items: flex-start;
+  }
+
   .btn-submit {
     width: 100%;
   }
@@ -989,8 +1112,8 @@
   .portrait-zoom-wrap,
   .work-tab,
   .work-tab::after,
-  .contact-drone-fallback,
-  .contact-safe-badge {
+  .contact-fallback-img,
+  .contact-safe-cue {
     transition: none;
   }
 
